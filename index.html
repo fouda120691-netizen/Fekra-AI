@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function() {
+        try {
+          var currentFetch = window.fetch ? window.fetch.bind(window) : undefined;
+          Object.defineProperty(window, 'fetch', {
+            configurable: true,
+            enumerable: true,
+            get: function() {
+              return currentFetch;
+            },
+            set: function(newFetch) {
+              currentFetch = newFetch;
+            }
+          });
+        } catch (e) {
+          // ignore
+        }
+
+        // Prevent external browser extension errors from breaking the page
+        window.addEventListener('error', function(event) {
+          if (event.filename && (event.filename.indexOf('chrome-extension://') !== -1 || event.filename.indexOf('moz-extension://') !== -1)) {
+            event.stopImmediatePropagation();
+            event.preventDefault();
+            return true;
+          }
+        });
+      })();
+    </script>
+    <title>FORMA FITNESS | فورمة – مدربك الذكي للياقة والتغذية</title>
+    <meta name="description" content="تطبيق فورمة FORMA FITNESS التفاعلي لتنظيم الدايت والأنظمة الغذائية وجيم وتمارين رياضية احترافية مع الخزنة السرية للمدرب الذكي." />
+    <meta property="og:title" content="FORMA FITNESS | فورمة – مدربك الذكي للياقة والتغذية" />
+    <meta property="og:description" content="تطبيق فورمة FORMA FITNESS التفاعلي لتنظيم الدايت والأنظمة الغذائية وجيم وتمارين رياضية احترافية مع الخزنة السرية للمدرب الذكي." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" href="/src/assets/images/forma-icon-shield.png" />
+    <link rel="apple-touch-icon" href="/src/assets/images/forma-icon-shield.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  </head>
+  <body class="bg-[#08080A] text-[#F8F7F4] antialiased selection:bg-orange-600 selection:text-white font-['Cairo',sans-serif] overflow-x-hidden w-full max-w-full">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

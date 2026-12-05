@@ -1,0 +1,406 @@
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  ShieldAlert,
+  User,
+  Dumbbell,
+  Utensils,
+  Sparkles,
+  Sliders,
+  Bot,
+  LogOut,
+  FlaskConical,
+  Bell,
+  Droplets,
+  Trash2,
+  CheckCheck,
+  Settings,
+  Crown,
+  Shield,
+  Lock,
+} from 'lucide-react';
+import { UserStats, formatGoalLabel } from '../utils/fitness-calculator';
+import { SubscriptionTier, formatTierLabelAr } from '../utils/subscription';
+import { useNotifications } from '../context/NotificationContext';
+import formaIcon from '../assets/images/forma-icon-shield.png';
+
+interface HeaderProps {
+  activeTab: 'nutrition' | 'gym';
+  setActiveTab: (tab: 'nutrition' | 'gym') => void;
+  userStats: UserStats;
+  onOpenProfile: () => void;
+  onOpenCoach: (initialPrompt?: string, title?: string) => void;
+  onOpenGeminiChat: () => void;
+  onOpenScienceLab: () => void;
+  onOpenSubscription: () => void;
+  onOpenAdminDashboard: () => void;
+  onLogout: () => void;
+  userName?: string;
+  effectiveTier: SubscriptionTier;
+  isAdmin: boolean;
+}
+
+export const Header: React.FC<HeaderProps> = ({
+  activeTab,
+  setActiveTab,
+  userStats,
+  onOpenProfile,
+  onOpenCoach,
+  onOpenGeminiChat,
+  onOpenScienceLab,
+  onOpenSubscription,
+  onOpenAdminDashboard,
+  onLogout,
+  userName,
+  effectiveTier,
+  isAdmin,
+}) => {
+  const [isNotifDropdownOpen, setIsNotifDropdownOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
+  const { history, clearHistory, markAllAsRead, unreadCount, settings } = useNotifications();
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+        setIsNotifDropdownOpen(false);
+      }
+    }
+    if (isNotifDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isNotifDropdownOpen]);
+  return (
+    <header className="sticky top-0 z-40 bg-[#0A0A0D]/92 backdrop-blur-xl border-b border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.65)]">
+      {/* Subtle Top Medical Disclaimer Bar */}
+      <div className="bg-[#0E0E12] border-b border-white/[0.05] px-3 sm:px-6 py-1.5 text-[11px] text-stone-400">
+        <div className="max-w-7xl mx-auto flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <span className="font-bold text-orange-400">فورمة FORMA</span>
+            <span className="text-stone-600 hidden md:inline">·</span>
+            <span className="text-stone-400 hidden md:inline">منظم الدايت المصري وموجه التمارين الرياضية</span>
+            {userName && (
+              <span className="text-stone-300 font-semibold">
+                · مرحباً {userName}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onOpenSubscription}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black border transition cursor-pointer ${
+                effectiveTier === 'vip'
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
+                  : effectiveTier === 'pro'
+                  ? 'bg-orange-500/20 text-orange-300 border-orange-500/40 hover:bg-orange-500/30'
+                  : 'bg-red-600/20 text-orange-200 border-orange-500/40 hover:bg-red-600/30'
+              }`}
+              title="عرض أو ترقية باقة اشتراكك"
+            >
+              <Crown className="w-3 h-3 shrink-0" />
+              <span>
+                {effectiveTier === 'free'
+                  ? 'الباقة المجانية · ترقية'
+                  : `باقة ${formatTierLabelAr(effectiveTier)}`}
+              </span>
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={onOpenAdminDashboard}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-gradient-to-r from-red-700 to-orange-600 hover:from-red-600 hover:to-orange-500 text-white text-[10px] font-black border border-orange-400/40 shadow-sm transition cursor-pointer"
+                title="افتح لوحة إدارة الأعضاء والاشتراكات والأمان"
+              >
+                <Shield className="w-3 h-3 shrink-0" />
+                <span>لوحة الإدارة</span>
+              </button>
+            )}
+          </div>
+          <div className="hidden lg:flex items-center gap-1.5 text-stone-400 text-[11px]">
+            <ShieldAlert className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+            <span className="leading-tight">تنبيه طبي: استشر طبيبك دائماً قبل أي دايت أو تمرين عند وجود إصابة</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Header Bar */}
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-3.5">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-4 flex-nowrap">
+          {/* Brand Logo */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('nutrition');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="relative group cursor-pointer shrink-0"
+              aria-label="العودة إلى الصفحة الرئيسية فورمة FORMA"
+            >
+              <div className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-[#0B0B0E] p-0.5 overflow-hidden border border-orange-500/40 shadow-[0_6px_22px_rgba(255,77,0,0.42)] transform group-hover:scale-105 transition">
+                <img
+                  src={formaIcon}
+                  alt="شعار فورمة FORMA"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover rounded-[10px] scale-110"
+                />
+              </div>
+            </button>
+
+            <div className="hidden sm:block">
+              <div className="flex items-center gap-2 whitespace-nowrap">
+                <h1 className="text-base sm:text-2xl font-black tracking-tight text-[#F8F7F4]">
+                  <span className="bg-gradient-to-l from-[#FF4D00] via-orange-400 to-[#C7CDD6] bg-clip-text text-transparent">
+                    فورمة FORMA
+                  </span>
+                </h1>
+              </div>
+              <p className="text-[11px] text-stone-400 hidden md:block">اللياقة والتغذية الذكية · إصدار النخبة</p>
+            </div>
+          </div>
+
+          {/* Actions & Chatbots */}
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+            {/* Quick Profile Summary */}
+            <button
+              onClick={onOpenProfile}
+              className="flex items-center gap-2 p-1.5 sm:px-3 sm:py-2 rounded-xl bg-[#141418] hover:bg-[#1C1917] border border-white/[0.08] hover:border-orange-500/40 transition shadow-sm text-right group cursor-pointer"
+              title="تعديل بياناتك الشخصية"
+            >
+              <div className="w-7 h-7 rounded-lg bg-orange-500/15 flex items-center justify-center text-orange-400 border border-orange-500/30 group-hover:bg-orange-500/25 shrink-0">
+                <User className="w-4 h-4" />
+              </div>
+              <div className="text-xs hidden lg:block">
+                <div className="text-stone-400 font-medium text-[11px]">ملفك الشخصي</div>
+                <div className="text-[#F8F7F4] font-bold tabular-nums">
+                  {userStats.weightKg} كجم · {formatGoalLabel(userStats.goal)}
+                </div>
+              </div>
+              <Sliders className="w-3.5 h-3.5 text-stone-400 group-hover:text-orange-400 hidden sm:block mr-0.5" />
+            </button>
+
+            {/* Notification Center Bell Trigger & Dropdown */}
+            <div className="relative" ref={notifRef}>
+              <button
+                onClick={() => {
+                  setIsNotifDropdownOpen(!isNotifDropdownOpen);
+                  if (!isNotifDropdownOpen && unreadCount > 0) {
+                    markAllAsRead();
+                  }
+                }}
+                className={`relative p-2.5 rounded-xl border transition flex items-center justify-center cursor-pointer ${
+                  unreadCount > 0
+                    ? 'bg-orange-500/20 text-orange-300 border-orange-500/50'
+                    : 'bg-[#141418] hover:bg-[#1C1917] text-stone-400 hover:text-[#F8F7F4] border-white/[0.08]'
+                }`}
+                title="مركز التنبيهات والتذكيرات المحلية"
+                aria-label="مركز التنبيهات"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-600 text-white rounded-full text-[9px] font-bold font-mono flex items-center justify-center">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Notification Center Dropdown */}
+              {isNotifDropdownOpen && (
+                <div className="absolute left-0 sm:right-0 sm:left-auto top-full mt-2 w-80 sm:w-96 rounded-2xl bg-[#111114] border border-white/[0.1] shadow-[0_24px_60px_rgba(0,0,0,0.85)] z-50 overflow-hidden animate-fadeIn text-xs">
+                  {/* Dropdown Header */}
+                  <div className="p-3.5 bg-[#0B0B0E] border-b border-white/[0.07] flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Bell className="w-4 h-4 text-orange-400" />
+                      <span className="font-bold text-[#F8F7F4]">مركز التنبيهات المحلية</span>
+                      <span className="text-[11px] text-stone-400">
+                        · {settings.enabled ? 'نشط' : 'معطل'}
+                      </span>
+                    </div>
+                    {history.length > 0 && (
+                      <button
+                        onClick={clearHistory}
+                        className="text-[11px] text-stone-400 hover:text-red-400 flex items-center gap-1 transition cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>مسح</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Dropdown Alerts List */}
+                  <div className="max-h-72 overflow-y-auto p-2 space-y-1.5 divide-y divide-white/[0.05]">
+                    {history.length > 0 ? (
+                      history.map((alert) => (
+                        <div
+                          key={alert.id}
+                          className="pt-1.5 first:pt-0 p-2 rounded-xl hover:bg-white/[0.03] transition flex items-start gap-2.5"
+                        >
+                          <div className="p-1.5 rounded-lg bg-[#0B0B0E] border border-white/[0.07] shrink-0 mt-0.5">
+                            {alert.type === 'water' ? (
+                              <Droplets className="w-3.5 h-3.5 text-orange-300" />
+                            ) : alert.type === 'meal' ? (
+                              <Utensils className="w-3.5 h-3.5 text-orange-400" />
+                            ) : alert.type === 'workout' ? (
+                              <Dumbbell className="w-3.5 h-3.5 text-red-400" />
+                            ) : (
+                              <Bell className="w-3.5 h-3.5 text-amber-400" />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-[#F8F7F4] text-[11px] truncate">
+                                {alert.title}
+                              </span>
+                              <span className="text-[10px] text-stone-500 font-mono tabular-nums">
+                                {alert.timestamp}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-stone-300 line-clamp-2 mt-0.5 leading-snug">
+                              {alert.message}
+                            </p>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="py-8 text-center text-stone-400 space-y-1.5">
+                        <Bell className="w-6 h-6 text-stone-600 mx-auto" />
+                        <p className="text-xs">لا توجد تنبيهات سابقة.</p>
+                        <p className="text-[10px] text-stone-500">
+                          ستظهر هنا تذكيرات الوجبات وشرب المياه وتوقيت التمرين تلقائياً.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Dropdown Footer Action */}
+                  <div className="p-2.5 bg-[#0B0B0E] border-t border-white/[0.07]">
+                    <button
+                      onClick={() => {
+                        setIsNotifDropdownOpen(false);
+                        onOpenProfile();
+                      }}
+                      className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Settings className="w-3.5 h-3.5" />
+                      <span>إعدادات وضبط مواعيد التنبيهات</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 1. Bioscience & Supplement Lab Trigger (VIP Elite Feature) */}
+            <button
+              type="button"
+              onClick={onOpenScienceLab}
+              aria-label="مختبر العلوم"
+              className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-xl bg-[#16161B] hover:bg-[#1F1A18] text-orange-300 hover:text-orange-200 font-bold text-xs sm:text-sm transition transform active:scale-95 whitespace-nowrap shrink-0 border border-orange-500/30 hover:border-orange-400/60 cursor-pointer"
+              title={
+                effectiveTier === 'vip'
+                  ? 'افتح مختبر العلوم الحيوية الرياضية والأبحاث'
+                  : 'مختبر العلوم الحيوية (متاح لباقة VIP النخبة)'
+              }
+            >
+              <FlaskConical className="w-4 h-4 text-orange-400" />
+              <span className="hidden sm:inline">مختبر العلوم</span>
+              {effectiveTier !== 'vip' && (
+                <span className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-red-600/25 text-red-300 border border-red-500/40 text-[9px] font-black">
+                  <Lock className="w-2.5 h-2.5" />
+                  VIP
+                </span>
+              )}
+            </button>
+
+            {/* 2. Distinct Gemini AI Chatbot Trigger (Pro & VIP Only) */}
+            <button
+              type="button"
+              onClick={onOpenGeminiChat}
+              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-bold text-[11px] sm:text-sm shadow-[0_4px_18px_rgba(234,88,12,0.32)] transition transform active:scale-95 whitespace-nowrap shrink-0 border border-orange-400/30 cursor-pointer"
+              title={
+                effectiveTier === 'free'
+                  ? 'روبوت Gemini متاح لمشتركي باقة Pro الاحترافية و VIP النخبة فقط'
+                  : 'افتح روبوت محادثة Gemini المستقل'
+              }
+            >
+              <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
+              <span className="hidden sm:inline">روبوت Gemini</span>
+              <span className="sm:hidden">Gemini</span>
+              {effectiveTier === 'free' && (
+                <span className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-black/35 text-amber-200 border border-amber-300/35 text-[9px] font-black">
+                  <Lock className="w-2.5 h-2.5" />
+                  Pro
+                </span>
+              )}
+            </button>
+
+            {/* 3. Primary فورمة FORMA Trigger (Pro & VIP Only) */}
+            <button
+              type="button"
+              onClick={() => onOpenCoach()}
+              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-700 via-red-600 to-orange-500 hover:from-red-600 hover:via-orange-500 hover:to-amber-500 text-white font-black text-[11px] sm:text-sm shadow-[0_6px_22px_rgba(220,38,38,0.4)] transition transform active:scale-95 whitespace-nowrap shrink-0 border border-orange-400/35 cursor-pointer"
+              title={
+                effectiveTier === 'free'
+                  ? 'كوتش فورمة FORMA متاح لمشتركي باقة Pro الاحترافية و VIP النخبة فقط'
+                  : 'افتح كوتش فورمة FORMA (الخزنة والـ 10 أوامر)'
+              }
+            >
+              <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-200" />
+              <span className="hidden sm:inline">كوتش فورمة FORMA</span>
+              <span className="sm:hidden">الكوتش</span>
+              {effectiveTier === 'free' && (
+                <span className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-black/35 text-amber-200 border border-amber-300/35 text-[9px] font-black">
+                  <Lock className="w-2.5 h-2.5" />
+                  Pro
+                </span>
+              )}
+            </button>
+
+            {/* Logout button */}
+            <button
+              type="button"
+              onClick={onLogout}
+              className="p-2 rounded-xl bg-[#141418] hover:bg-red-950/60 border border-white/[0.08] hover:border-red-500/45 text-stone-400 hover:text-red-300 transition cursor-pointer"
+              title="تسجيل الخروج"
+              aria-label="تسجيل الخروج"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* The 2 Primary Tabs: Nutrition & Diet VS Gym & Workouts */}
+        <nav className="mt-3.5 grid grid-cols-2 gap-1.5 bg-[#0E0E12] p-1.5 rounded-2xl border border-white/[0.07]">
+          {/* Tab 1: Nutrition & Diet */}
+          <button
+            onClick={() => setActiveTab('nutrition')}
+            className={`relative flex items-center justify-center gap-2 py-2.5 sm:py-3 px-3 rounded-xl font-black text-xs sm:text-sm transition-all duration-200 cursor-pointer whitespace-nowrap ${
+              activeTab === 'nutrition'
+                ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-[0_6px_22px_rgba(220,38,38,0.38)] border border-orange-400/35'
+                : 'text-stone-400 hover:text-[#F8F7F4] hover:bg-white/[0.04] border border-transparent'
+            }`}
+          >
+            <Utensils className={`w-4 h-4 shrink-0 ${activeTab === 'nutrition' ? 'text-white' : 'text-stone-500'}`} />
+            <span className="hidden sm:inline">قسم الأنظمة الغذائية والدايت المصري</span>
+            <span className="sm:hidden">الدايت والتغذية</span>
+          </button>
+
+          {/* Tab 2: Gym & Workouts */}
+          <button
+            onClick={() => setActiveTab('gym')}
+            className={`relative flex items-center justify-center gap-2 py-2.5 sm:py-3 px-3 rounded-xl font-black text-xs sm:text-sm transition-all duration-200 cursor-pointer whitespace-nowrap ${
+              activeTab === 'gym'
+                ? 'bg-gradient-to-r from-orange-600 to-red-600 text-white shadow-[0_6px_22px_rgba(234,88,12,0.38)] border border-orange-400/35'
+                : 'text-stone-400 hover:text-[#F8F7F4] hover:bg-white/[0.04] border border-transparent'
+            }`}
+          >
+            <Dumbbell className={`w-4 h-4 shrink-0 ${activeTab === 'gym' ? 'text-white' : 'text-stone-500'}`} />
+            <span className="hidden sm:inline">قسم الجيم والتمارين الرياضية (بيت وجيم)</span>
+            <span className="sm:hidden">الجيم والتمارين</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+  );
+};
+

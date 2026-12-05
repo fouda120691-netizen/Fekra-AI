@@ -1,0 +1,6 @@
+{
+  "name": "FORMA FITNESS | فورمة – مدربك الذكي للياقة والتغذية",
+  "description": "تطبيق فورمة FORMA FITNESS التفاعلي لتنظيم الدايت والأنظمة الغذائية وجيم وتمارين رياضية احترافية مع الخزنة السرية للمدرب الذكي.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

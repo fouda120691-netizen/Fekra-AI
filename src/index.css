@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --luxury-obsidian: #08080A;
+    --luxury-surface: #111114;
+    --luxury-surface-elevated: #18181D;
+    /* FORMA brand accents: fiery orange primary + brushed-steel silver secondary */
+    --brand-primary: #FF4D00;
+    --brand-steel: #C7CDD6;
+    --luxury-ember: #F97316;
+    --luxury-text: #F8F7F4;
+    /* Backwards-compatible aliases (old names now point at the FORMA palette) */
+    --luxury-crimson: #FF4D00;
+    --luxury-gold: #C7CDD6;
+  }
+
+  * {
+    font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Arabic', 'DejaVu Sans', Tahoma, Arial, sans-serif;
+  }
+
+  html,
+  body {
+    background-color: #08080A;
+    color: #F8F7F4;
+  }
+
+  /* Custom Luxury Dark Scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0B0B0E;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #292524;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #EA580C;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bounceShort {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-bounce-short {
+  animation: bounceShort 0.9s ease-in-out 2;
+}

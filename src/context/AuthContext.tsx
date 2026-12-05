@@ -1,0 +1,531 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import {
+  User,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
+import {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  onSnapshot,
+  getDocFromServer,
+} from 'firebase/firestore';
+import {
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+  isOfflineError,
+} from '../lib/firebase';
+import { Goal, ActivityLevel, Gender } from '../utils/fitness-calculator';
+import {
+  ADMIN_EMAIL,
+  UserRole,
+  AccountStatus,
+  SubscriptionTier,
+  SubscriptionStatus,
+  GatedFeature,
+  FeatureAccessResult,
+  isAdminEmail,
+  isAdminUser,
+  getEffectiveTier,
+  getDaysRemaining,
+  canAccessFeature,
+  sanitizeMemberProfileUpdate,
+} from '../utils/subscription';
+
+export interface UserFitnessProfile {
+  userId: string;
+  email: string;
+  displayName: string;
+  photoURL?: string;
+  weightKg: number;
+  heightCm: number;
+  age: number;
+  gender: Gender;
+  activityLevel: ActivityLevel;
+  goal: Goal;
+  workoutDays: number;
+  location: string;
+  budgetEGP: number;
+  role: UserRole;
+  accountStatus: AccountStatus;
+  subscriptionTier: SubscriptionTier;
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionPlanId?: string | null;
+  subscriptionExpiresAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  lastLoginAt?: string;
+}
+
+interface AuthContextType {
+  user: User | null;
+  profile: UserFitnessProfile | null;
+  loading: boolean;
+  error: string | null;
+  authError: string | null;
+  isAdmin: boolean;
+  isSuspended: boolean;
+  effectiveTier: SubscriptionTier;
+  daysRemaining: number | null;
+  dailyAiUsage: number;
+  isDevAdminPreview: boolean;
+  signInWithGoogle: () => Promise<void>;
+  logout: () => Promise<void>;
+  updateProfile: (partial: Partial<UserFitnessProfile>) => Promise<void>;
+  checkFeatureAccess: (feature: GatedFeature) => FeatureAccessResult;
+  incrementAiUsage: () => void;
+}
+
+const AuthContext = createContext<AuthContextType>({
+  user: null,
+  profile: null,
+  loading: true,
+  error: null,
+  authError: null,
+  isAdmin: false,
+  isSuspended: false,
+  effectiveTier: 'free',
+  daysRemaining: null,
+  dailyAiUsage: 0,
+  isDevAdminPreview: false,
+  signInWithGoogle: async () => {},
+  logout: async () => {},
+  updateProfile: async () => {},
+  checkFeatureAccess: () => ({ allowed: true, effectiveTier: 'free' }),
+  incrementAiUsage: () => {},
+});
+
+export const useAuth = () => useContext(AuthContext);
+
+const DEFAULT_PROFILE_DATA = {
+  weightKg: 78,
+  heightCm: 176,
+  age: 26,
+  gender: 'male' as Gender,
+  activityLevel: 'moderate' as ActivityLevel,
+  goal: 'fat_loss' as Goal,
+  workoutDays: 4,
+  location: 'الجيم',
+  budgetEGP: 500,
+};
+
+function getTodayKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getAiUsageStorageKey(uid: string): string {
+  return `fekra_ai_usage_${uid}_${getTodayKey()}`;
+}
+
+function isLocalhostPreview(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1';
+}
+
+function readAutostartMode(): 'none' | 'member' | 'pro' | 'vip' | 'admin' {
+  if (typeof window === 'undefined') return 'none';
+  const param = new URLSearchParams(window.location.search).get('autostart');
+  if (isLocalhostPreview()) {
+    if (param === 'admin') return 'admin';
+    if (param === 'pro') return 'pro';
+    if (param === 'vip') return 'vip';
+  }
+  if (param === '1') return 'member';
+  return 'none';
+}
+
+function normalizeLoadedProfile(
+  raw: Record<string, any>,
+  firebaseUser: User
+): UserFitnessProfile {
+  const email = (raw.email || firebaseUser.email || '').toLowerCase();
+  const bootstrapAdmin = Boolean(firebaseUser.emailVerified && isAdminEmail(email));
+  return {
+    userId: firebaseUser.uid,
+    email,
+    displayName: raw.displayName || firebaseUser.displayName || 'بطل فورمة FORMA',
+    photoURL: raw.photoURL || firebaseUser.photoURL || '',
+    weightKg: typeof raw.weightKg === 'number' ? raw.weightKg : DEFAULT_PROFILE_DATA.weightKg,
+    heightCm: typeof raw.heightCm === 'number' ? raw.heightCm : DEFAULT_PROFILE_DATA.heightCm,
+    age: typeof raw.age === 'number' ? raw.age : DEFAULT_PROFILE_DATA.age,
+    gender: raw.gender === 'female' ? 'female' : 'male',
+    activityLevel: raw.activityLevel || DEFAULT_PROFILE_DATA.activityLevel,
+    goal: raw.goal || DEFAULT_PROFILE_DATA.goal,
+    workoutDays: typeof raw.workoutDays === 'number' ? raw.workoutDays : DEFAULT_PROFILE_DATA.workoutDays,
+    location: raw.location || DEFAULT_PROFILE_DATA.location,
+    budgetEGP: typeof raw.budgetEGP === 'number' ? raw.budgetEGP : DEFAULT_PROFILE_DATA.budgetEGP,
+    role: bootstrapAdmin ? 'admin' : raw.role === 'admin' ? 'admin' : 'member',
+    accountStatus: raw.accountStatus === 'suspended' && !bootstrapAdmin ? 'suspended' : 'active',
+    subscriptionTier: bootstrapAdmin
+      ? 'vip'
+      : raw.subscriptionTier === 'vip' || raw.subscriptionTier === 'pro'
+      ? raw.subscriptionTier
+      : 'free',
+    subscriptionStatus:
+      raw.subscriptionStatus === 'trial' ||
+      raw.subscriptionStatus === 'expired' ||
+      raw.subscriptionStatus === 'canceled'
+        ? raw.subscriptionStatus
+        : 'active',
+    subscriptionPlanId: raw.subscriptionPlanId ?? (bootstrapAdmin ? 'admin_unlimited' : 'free'),
+    subscriptionExpiresAt: raw.subscriptionExpiresAt ?? null,
+    createdAt: raw.createdAt || new Date().toISOString(),
+    updatedAt: raw.updatedAt || new Date().toISOString(),
+    lastLoginAt: raw.lastLoginAt || new Date().toISOString(),
+  };
+}
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserFitnessProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [dailyAiUsage, setDailyAiUsage] = useState<number>(0);
+
+  const autostartMode = useMemo(() => readAutostartMode(), []);
+  const isDevAdminPreview = !user && autostartMode === 'admin';
+
+  // Safe startup connection validation (per Firebase SDK guidelines)
+  useEffect(() => {
+    async function testConnection() {
+      try {
+        await getDocFromServer(doc(db, 'test', 'connection'));
+      } catch (err) {
+        if (err instanceof Error && err.message.includes('the client is offline')) {
+          console.warn('Firestore client is currently offline; local cache mode active.');
+        }
+      }
+    }
+    testConnection();
+  }, []);
+
+  // Load daily AI usage counter for current user / preview
+  useEffect(() => {
+    const uid = user?.uid || (autostartMode !== 'none' ? `preview_${autostartMode}` : '');
+    if (!uid) {
+      setDailyAiUsage(0);
+      return;
+    }
+    try {
+      const saved = Number(localStorage.getItem(getAiUsageStorageKey(uid)) || '0');
+      setDailyAiUsage(Number.isFinite(saved) && saved >= 0 ? saved : 0);
+    } catch {
+      setDailyAiUsage(0);
+    }
+  }, [user?.uid, autostartMode]);
+
+  const incrementAiUsage = useCallback(() => {
+    const uid = user?.uid || (autostartMode !== 'none' ? `preview_${autostartMode}` : 'guest');
+    setDailyAiUsage((prev) => {
+      const next = prev + 1;
+      try {
+        localStorage.setItem(getAiUsageStorageKey(uid), String(next));
+      } catch {}
+      return next;
+    });
+  }, [user?.uid, autostartMode]);
+
+  // Listen to Firebase Auth + Real-Time Firestore User Profile Subscription
+  useEffect(() => {
+    let profileUnsubscribe: (() => void) | null = null;
+
+    const authUnsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (profileUnsubscribe) {
+        profileUnsubscribe();
+        profileUnsubscribe = null;
+      }
+
+      setUser(firebaseUser);
+      setError(null);
+
+      if (firebaseUser) {
+        const uid = firebaseUser.uid;
+        const email = (firebaseUser.email || '').toLowerCase();
+        const bootstrapAdmin = Boolean(firebaseUser.emailVerified && isAdminEmail(email));
+
+        // 1. Read local cache immediately for instant rendering
+        let cachedProfile: UserFitnessProfile | null = null;
+        try {
+          const cached = localStorage.getItem(`fekra_profile_${uid}`);
+          if (cached) {
+            cachedProfile = normalizeLoadedProfile(JSON.parse(cached), firebaseUser);
+            setProfile(cachedProfile);
+          }
+        } catch {}
+
+        const userDocRef = doc(db, 'users', uid);
+
+        // 2. Ensure document exists in Firestore on first login
+        try {
+          const docSnap = await getDoc(userDocRef);
+          const nowIso = new Date().toISOString();
+
+          if (!docSnap.exists()) {
+            const newProfile: UserFitnessProfile = {
+              userId: uid,
+              email,
+              displayName: firebaseUser.displayName || 'بطل فورمة FORMA',
+              photoURL: firebaseUser.photoURL || '',
+              ...DEFAULT_PROFILE_DATA,
+              role: bootstrapAdmin ? 'admin' : 'member',
+              accountStatus: 'active',
+              subscriptionTier: bootstrapAdmin ? 'vip' : 'free',
+              subscriptionStatus: 'active',
+              subscriptionPlanId: bootstrapAdmin ? 'admin_unlimited' : 'free',
+              subscriptionExpiresAt: null,
+              createdAt: nowIso,
+              updatedAt: nowIso,
+              lastLoginAt: nowIso,
+            };
+
+            try {
+              await setDoc(userDocRef, newProfile);
+            } catch (writeErr) {
+              if (!isOfflineError(writeErr)) {
+                handleFirestoreError(writeErr, OperationType.CREATE, `users/${uid}`);
+              }
+            }
+            setProfile(newProfile);
+            try {
+              localStorage.setItem(`fekra_profile_${uid}`, JSON.stringify(newProfile));
+            } catch {}
+          } else {
+            const existingData = docSnap.data();
+            const normalized = normalizeLoadedProfile(existingData, firebaseUser);
+            setProfile(normalized);
+            try {
+              localStorage.setItem(`fekra_profile_${uid}`, JSON.stringify(normalized));
+            } catch {}
+
+            // Update lastLoginAt (and ensure bootstrap admin role is persisted if needed)
+            if (normalized.accountStatus !== 'suspended') {
+              const loginPatch: Record<string, any> = {
+                lastLoginAt: nowIso,
+                updatedAt: nowIso,
+              };
+              if (bootstrapAdmin && existingData.role !== 'admin') {
+                loginPatch.role = 'admin';
+                loginPatch.subscriptionTier = 'vip';
+                loginPatch.subscriptionStatus = 'active';
+                loginPatch.subscriptionPlanId = 'admin_unlimited';
+              }
+              updateDoc(userDocRef, loginPatch).catch(() => {
+                // Non-fatal if offline
+              });
+            }
+          }
+        } catch (err) {
+          if (!isOfflineError(err)) {
+            console.warn('Firestore profile bootstrap warning:', err);
+          }
+          if (!cachedProfile) {
+            const fallbackProfile: UserFitnessProfile = {
+              userId: uid,
+              email,
+              displayName: firebaseUser.displayName || 'بطل فورمة FORMA',
+              photoURL: firebaseUser.photoURL || '',
+              ...DEFAULT_PROFILE_DATA,
+              role: bootstrapAdmin ? 'admin' : 'member',
+              accountStatus: 'active',
+              subscriptionTier: bootstrapAdmin ? 'vip' : 'free',
+              subscriptionStatus: 'active',
+              subscriptionPlanId: bootstrapAdmin ? 'admin_unlimited' : 'free',
+              subscriptionExpiresAt: null,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            };
+            setProfile(fallbackProfile);
+          }
+        }
+
+        // 3. Real-time onSnapshot subscription so Admin upgrades/suspensions sync instantaneously
+        profileUnsubscribe = onSnapshot(
+          userDocRef,
+          (snap) => {
+            if (snap.exists()) {
+              const liveProfile = normalizeLoadedProfile(snap.data(), firebaseUser);
+              setProfile(liveProfile);
+              try {
+                localStorage.setItem(`fekra_profile_${uid}`, JSON.stringify(liveProfile));
+              } catch {}
+            }
+          },
+          (snapErr) => {
+            if (!isOfflineError(snapErr)) {
+              console.warn('Live profile snapshot warning:', snapErr);
+            }
+          }
+        );
+
+        setLoading(false);
+      } else {
+        setProfile(null);
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      authUnsubscribe();
+      if (profileUnsubscribe) profileUnsubscribe();
+    };
+  }, []);
+
+  const signInWithGoogle = async () => {
+    setError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err: any) {
+      console.error('Google Sign-In Error:', err);
+      if (err?.code === 'auth/popup-closed-by-user') {
+        setError('تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية.');
+      } else if (err?.code === 'auth/popup-blocked') {
+        setError('يرجى السماح بالنوافذ المنبثقة (Popups) للمتصفح لإتمام تسجيل الدخول عبر Google.');
+      } else {
+        setError('حدث خطأ أثناء تسجيل الدخول. يرجى المحاولة مرة أخرى.');
+      }
+    }
+  };
+
+  const logout = async () => {
+    try {
+      await signOut(auth);
+      setUser(null);
+      setProfile(null);
+    } catch (err) {
+      console.error('Sign out error:', err);
+    }
+  };
+
+  const updateProfile = async (partial: Partial<UserFitnessProfile>) => {
+    if (!user) return;
+    const nowIso = new Date().toISOString();
+
+    // Strip any admin-only/protected keys to comply strictly with Firestore RBAC rules
+    const safeFitnessPatch = sanitizeMemberProfileUpdate({
+      ...partial,
+      updatedAt: nowIso,
+    });
+
+    const baseProfile: UserFitnessProfile = profile || {
+      userId: user.uid,
+      email: (user.email || '').toLowerCase(),
+      displayName: user.displayName || 'بطل فورمة FORMA',
+      photoURL: user.photoURL || '',
+      ...DEFAULT_PROFILE_DATA,
+      role: isAdminEmail(user.email) && user.emailVerified ? 'admin' : 'member',
+      accountStatus: 'active',
+      subscriptionTier: isAdminEmail(user.email) && user.emailVerified ? 'vip' : 'free',
+      subscriptionStatus: 'active',
+      subscriptionPlanId: 'free',
+      subscriptionExpiresAt: null,
+    };
+
+    const nextLocalProfile: UserFitnessProfile = {
+      ...baseProfile,
+      ...(safeFitnessPatch as Partial<UserFitnessProfile>),
+    };
+
+    setProfile(nextLocalProfile);
+    try {
+      localStorage.setItem(`fekra_profile_${user.uid}`, JSON.stringify(nextLocalProfile));
+    } catch {}
+
+    const userDocRef = doc(db, 'users', user.uid);
+    try {
+      await updateDoc(userDocRef, safeFitnessPatch);
+    } catch (err: any) {
+      if (err?.code === 'not-found') {
+        try {
+          await setDoc(userDocRef, nextLocalProfile);
+        } catch (createErr) {
+          handleFirestoreError(createErr, OperationType.CREATE, `users/${user.uid}`);
+        }
+      } else if (!isOfflineError(err)) {
+        handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
+      }
+    }
+  };
+
+  // Effective RBAC & Subscription state
+  const isAdmin = useMemo(() => {
+    if (isDevAdminPreview) return true;
+    return isAdminUser(profile, user?.email, Boolean(user?.emailVerified));
+  }, [isDevAdminPreview, profile, user?.email, user?.emailVerified]);
+
+  const isSuspended = useMemo(() => {
+    if (isAdmin) return false;
+    return profile?.accountStatus === 'suspended';
+  }, [isAdmin, profile?.accountStatus]);
+
+  const effectiveTier = useMemo<SubscriptionTier>(() => {
+    if (isDevAdminPreview || isAdmin) return 'vip';
+    if (!user && autostartMode === 'vip') return 'vip';
+    if (!user && autostartMode === 'pro') return 'pro';
+    return getEffectiveTier(profile);
+  }, [isDevAdminPreview, isAdmin, user, autostartMode, profile]);
+
+  const daysRemaining = useMemo(() => {
+    if (isAdmin) return null;
+    if (!user && (autostartMode === 'pro' || autostartMode === 'vip')) return 30;
+    return getDaysRemaining(profile?.subscriptionExpiresAt);
+  }, [isAdmin, user, autostartMode, profile?.subscriptionExpiresAt]);
+
+  const checkFeatureAccess = useCallback(
+    (feature: GatedFeature): FeatureAccessResult => {
+      if (isAdmin) {
+        return { allowed: true, effectiveTier: 'vip' };
+      }
+      if (!user && (autostartMode === 'pro' || autostartMode === 'vip')) {
+        return canAccessFeature(
+          {
+            role: 'member',
+            accountStatus: 'active',
+            subscriptionTier: autostartMode,
+            subscriptionStatus: 'active',
+          },
+          feature,
+          dailyAiUsage
+        );
+      }
+      return canAccessFeature(profile, feature, dailyAiUsage);
+    },
+    [isAdmin, user, autostartMode, profile, dailyAiUsage]
+  );
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        profile,
+        loading,
+        error,
+        authError: error,
+        isAdmin,
+        isSuspended,
+        effectiveTier,
+        daysRemaining,
+        dailyAiUsage,
+        isDevAdminPreview,
+        signInWithGoogle,
+        logout,
+        updateProfile,
+        checkFeatureAccess,
+        incrementAiUsage,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};

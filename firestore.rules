@@ -1,0 +1,436 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // GLOBAL SAFETY NET: DEFAULT DENY ALL
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // REUSABLE PRIMITIVE HELPERS
+    // ===============================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedEmail() && request.auth.token.email == 'fouda120691@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedEmail() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // ===============================================================
+    // VALIDATION BLUEPRINTS (ANTI-UPDATE-GAP)
+    // ===============================================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'userId', 'email', 'displayName', 'weightKg', 'heightCm',
+        'age', 'gender', 'activityLevel', 'goal', 'workoutDays',
+        'location', 'budgetEGP'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'email', 'displayName', 'photoURL', 'weightKg', 'heightCm',
+        'age', 'gender', 'activityLevel', 'goal', 'workoutDays',
+        'location', 'budgetEGP', 'role', 'accountStatus',
+        'subscriptionTier', 'subscriptionStatus', 'subscriptionPlanId',
+        'subscriptionExpiresAt', 'createdAt', 'updatedAt', 'lastLoginAt'
+      ]) &&
+      data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+      data.email is string && data.email.size() > 3 && data.email.size() <= 200 &&
+      data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 120 &&
+      isOptionalString(data, 'photoURL', 500) &&
+      data.weightKg is number && data.weightKg >= 25 && data.weightKg <= 350 &&
+      data.heightCm is number && data.heightCm >= 100 && data.heightCm <= 250 &&
+      data.age is number && data.age >= 12 && data.age <= 120 &&
+      data.gender is string && data.gender in ['male', 'female'] &&
+      data.activityLevel is string && data.activityLevel in ['sedentary', 'light', 'moderate', 'active', 'very_active'] &&
+      data.goal is string && data.goal in ['fat_loss', 'muscle_gain', 'recomp', 'maintenance'] &&
+      data.workoutDays is number && data.workoutDays >= 1 && data.workoutDays <= 7 &&
+      data.location is string && data.location.size() > 0 && data.location.size() <= 100 &&
+      data.budgetEGP is number && data.budgetEGP >= 50 && data.budgetEGP <= 100000 &&
+      (!('role' in data) || (data.role is string && data.role in ['member', 'admin'])) &&
+      (!('accountStatus' in data) || (data.accountStatus is string && data.accountStatus in ['active', 'suspended'])) &&
+      (!('subscriptionTier' in data) || (data.subscriptionTier is string && data.subscriptionTier in ['free', 'pro', 'vip'])) &&
+      (!('subscriptionStatus' in data) || (data.subscriptionStatus is string && data.subscriptionStatus in ['active', 'trial', 'expired', 'canceled'])) &&
+      isOptionalString(data, 'subscriptionPlanId', 64) &&
+      isOptionalString(data, 'subscriptionExpiresAt', 64) &&
+      isOptionalString(data, 'createdAt', 64) &&
+      isOptionalString(data, 'updatedAt', 64) &&
+      isOptionalString(data, 'lastLoginAt', 64);
+    }
+
+    function isSafeMemberCreateDefaults(data) {
+      return (!('role' in data) || data.role == 'member') &&
+        (!('accountStatus' in data) || data.accountStatus == 'active') &&
+        (!('subscriptionTier' in data) || data.subscriptionTier == 'free') &&
+        (!('subscriptionStatus' in data) || data.subscriptionStatus == 'active') &&
+        (!('subscriptionPlanId' in data) || data.subscriptionPlanId == null || data.subscriptionPlanId == 'free') &&
+        (!('subscriptionExpiresAt' in data) || data.subscriptionExpiresAt == null);
+    }
+
+    function isValidWaterLog(data, userId) {
+      return data.keys().hasAll(['userId', 'date', 'consumedMl', 'targetMl', 'cupsCount']) &&
+        data.keys().hasOnly(['userId', 'date', 'consumedMl', 'targetMl', 'cupsCount', 'updatedAt']) &&
+        data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+        data.date is string && data.date.size() >= 8 && data.date.size() <= 32 &&
+        data.consumedMl is number && data.consumedMl >= 0 && data.consumedMl <= 25000 &&
+        data.targetMl is number && data.targetMl >= 500 && data.targetMl <= 20000 &&
+        data.cupsCount is number && data.cupsCount >= 0 && data.cupsCount <= 100 &&
+        isOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidSleepLog(data, userId) {
+      return data.keys().hasAll(['userId', 'date', 'hours', 'quality']) &&
+        data.keys().hasOnly(['userId', 'date', 'hours', 'quality', 'notes', 'updatedAt']) &&
+        data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+        data.date is string && data.date.size() >= 8 && data.date.size() <= 32 &&
+        data.hours is number && data.hours >= 0 && data.hours <= 24 &&
+        data.quality is string && data.quality.size() > 0 && data.quality.size() <= 32 &&
+        isOptionalString(data, 'notes', 500) &&
+        isOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidDailyLog(data, userId) {
+      return data.keys().hasAll(['userId', 'date', 'waterLiters']) &&
+        data.keys().hasOnly(['userId', 'date', 'waterLiters', 'sleepHours', 'completedMeals', 'updatedAt']) &&
+        data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+        data.date is string && data.date.size() >= 8 && data.date.size() <= 32 &&
+        data.waterLiters is number && data.waterLiters >= 0 && data.waterLiters <= 25 &&
+        (!('sleepHours' in data) || (data.sleepHours is number && data.sleepHours >= 0 && data.sleepHours <= 24)) &&
+        (!('completedMeals' in data) || (
+          data.completedMeals is list &&
+          data.completedMeals.size() <= 20 &&
+          (data.completedMeals.size() == 0 || (data.completedMeals[0] is string && data.completedMeals[0].size() <= 100))
+        )) &&
+        isOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidWorkoutLog(data, userId) {
+      return data.keys().hasAll(['userId', 'date', 'exerciseName', 'weightKg', 'reps', 'sets']) &&
+        data.keys().hasOnly([
+          'logId', 'userId', 'exerciseId', 'exerciseName', 'date',
+          'weightKg', 'reps', 'sets', 'estimated1RM', 'notes', 'createdAt'
+        ]) &&
+        isOptionalString(data, 'logId', 128) &&
+        data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+        isOptionalString(data, 'exerciseId', 100) &&
+        data.date is string && data.date.size() >= 4 && data.date.size() <= 32 &&
+        data.exerciseName is string && data.exerciseName.size() > 0 && data.exerciseName.size() <= 200 &&
+        data.weightKg is number && data.weightKg >= 0 && data.weightKg <= 1000 &&
+        data.reps is number && data.reps >= 1 && data.reps <= 500 &&
+        data.sets is number && data.sets >= 1 && data.sets <= 100 &&
+        (!('estimated1RM' in data) || (data.estimated1RM is number && data.estimated1RM >= 0 && data.estimated1RM <= 2000)) &&
+        isOptionalString(data, 'notes', 500) &&
+        isOptionalString(data, 'createdAt', 64);
+    }
+
+    function isValidGeminiChat(data, userId) {
+      return data.keys().hasAll(['userId', 'role', 'content', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'role', 'content', 'createdAt']) &&
+        data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+        data.role is string && data.role in ['user', 'model'] &&
+        data.content is string && data.content.size() > 0 && data.content.size() <= 15000 &&
+        data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64;
+    }
+
+    function isValidSubscriptionRequest(data, requestId) {
+      return data.keys().hasAll([
+        'requestId', 'userId', 'userEmail', 'userName', 'requestedTier',
+        'billingCycle', 'durationDays', 'amountEGP', 'paymentMethod',
+        'paymentReference', 'contactPhone', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'requestId', 'userId', 'userEmail', 'userName', 'requestedTier',
+        'billingCycle', 'durationDays', 'amountEGP', 'paymentMethod',
+        'paymentReference', 'contactPhone', 'notes', 'status',
+        'adminNote', 'reviewedBy', 'reviewedAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.requestId is string && data.requestId == requestId && data.requestId.size() <= 128 &&
+      data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+      data.userEmail is string && data.userEmail.size() > 3 && data.userEmail.size() <= 200 &&
+      data.userName is string && data.userName.size() > 0 && data.userName.size() <= 120 &&
+      data.requestedTier is string && data.requestedTier in ['pro', 'vip'] &&
+      data.billingCycle is string && data.billingCycle in ['monthly', 'quarterly', 'yearly'] &&
+      data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 3650 &&
+      data.amountEGP is number && data.amountEGP >= 0 && data.amountEGP <= 100000 &&
+      data.paymentMethod is string && data.paymentMethod in ['instapay', 'vodafone_cash', 'bank_transfer', 'trial_request'] &&
+      data.paymentReference is string && data.paymentReference.size() > 0 && data.paymentReference.size() <= 100 &&
+      data.contactPhone is string && data.contactPhone.size() >= 8 && data.contactPhone.size() <= 24 &&
+      isOptionalString(data, 'notes', 300) &&
+      data.status is string && data.status in ['pending', 'approved', 'rejected'] &&
+      isOptionalString(data, 'adminNote', 300) &&
+      isOptionalString(data, 'reviewedBy', 200) &&
+      isOptionalString(data, 'reviewedAt', 64) &&
+      data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64 &&
+      data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidAdminLog(data, logId) {
+      return data.keys().hasAll([
+        'logId', 'adminUid', 'adminEmail', 'action', 'targetUserId', 'summary', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'logId', 'adminUid', 'adminEmail', 'action', 'targetUserId', 'targetEmail', 'summary', 'createdAt'
+      ]) &&
+      data.logId is string && data.logId == logId && data.logId.size() <= 128 &&
+      data.adminUid is string && data.adminUid == request.auth.uid && data.adminUid.size() <= 128 &&
+      data.adminEmail is string && data.adminEmail.size() > 3 && data.adminEmail.size() <= 200 &&
+      data.action is string && data.action in [
+        'activate_subscription',
+        'update_subscription',
+        'approve_request',
+        'reject_request',
+        'suspend_member',
+        'reactivate_member',
+        'update_role'
+      ] &&
+      data.targetUserId is string && data.targetUserId.size() > 0 && data.targetUserId.size() <= 128 &&
+      isOptionalString(data, 'targetEmail', 200) &&
+      data.summary is string && data.summary.size() > 0 && data.summary.size() <= 400 &&
+      data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64;
+    }
+
+    // ===============================================================
+    // COLLECTION: /users/{userId}
+    // ===============================================================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedEmail() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        (isBootstrapAdmin() || isSafeMemberCreateDefaults(incoming()));
+
+      allow update: if isVerifiedEmail() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().email == existing().email &&
+        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+        (
+          // Action 1: Member updating own fitness profile only (cannot escalate role/subscription/status)
+          (
+            isOwner(userId) &&
+            (!('accountStatus' in existing()) || existing().accountStatus != 'suspended') &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'weightKg', 'heightCm', 'age',
+              'gender', 'activityLevel', 'goal', 'workoutDays',
+              'location', 'budgetEGP', 'updatedAt', 'lastLoginAt'
+            ])
+          ) ||
+          // Action 2: Verified Admin managing member subscription, status, or role
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'role', 'accountStatus', 'subscriptionTier', 'subscriptionStatus',
+              'subscriptionPlanId', 'subscriptionExpiresAt', 'updatedAt',
+              'displayName', 'photoURL', 'weightKg', 'heightCm', 'age',
+              'gender', 'activityLevel', 'goal', 'workoutDays',
+              'location', 'budgetEGP', 'lastLoginAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin() && request.auth.uid != userId;
+
+      // SUBCOLLECTION: /users/{userId}/waterLogs/{dateStr}
+      match /waterLogs/{dateStr} {
+        allow get: if isValidId(userId) && isValidId(dateStr) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isVerifiedEmail() &&
+          isValidId(userId) &&
+          isValidId(dateStr) &&
+          isOwner(userId) &&
+          isValidWaterLog(incoming(), userId) &&
+          incoming().date == dateStr;
+
+        allow update: if isVerifiedEmail() &&
+          isValidId(userId) &&
+          isValidId(dateStr) &&
+          isOwner(userId) &&
+          isValidWaterLog(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().date == existing().date &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'consumedMl', 'targetMl', 'cupsCount', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(dateStr) && (isOwner(userId) || isAdmin());
+      }
+
+      // SUBCOLLECTION: /users/{userId}/sleepLogs/{dateStr}
+      match /sleepLogs/{dateStr} {
+        allow get: if isValidId(userId) && isValidId(dateStr) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isVerifiedEmail() &&
+          isValidId(userId) &&
+          isValidId(dateStr) &&
+          isOwner(userId) &&
+          isValidSleepLog(incoming(), userId) &&
+          incoming().date == dateStr;
+
+        allow update: if isVerifiedEmail() &&
+          isValidId(userId) &&
+          isValidId(dateStr) &&
+          isOwner(userId) &&
+          isValidSleepLog(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().date == existing().date &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'hours', 'quality', 'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(dateStr) && (isOwner(userId) || isAdmin());
+      }
+
+      // SUBCOLLECTION: /users/{userId}/dailyLogs/{dateStr}
+      match /dailyLogs/{dateStr} {
+        allow get: if isValidId(userId) && isValidId(dateStr) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isVerifiedEmail() &&
+          isValidId(userId) &&
+          isValidId(dateStr) &&
+          isOwner(userId) &&
+          isValidDailyLog(incoming(), userId) &&
+          incoming().date == dateStr;
+
+        allow update: if isVerifiedEmail() &&
+          isValidId(userId) &&
+          isValidId(dateStr) &&
+          isOwner(userId) &&
+          isValidDailyLog(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().date == existing().date &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'waterLiters', 'sleepHours', 'completedMeals', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(dateStr) && (isOwner(userId) || isAdmin());
+      }
+
+      // SUBCOLLECTION: /users/{userId}/workoutLogs/{logId}
+      match /workoutLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isVerifiedEmail() &&
+          isValidId(userId) &&
+          isValidId(logId) &&
+          isOwner(userId) &&
+          isValidWorkoutLog(incoming(), userId);
+
+        allow update: if isVerifiedEmail() &&
+          isValidId(userId) &&
+          isValidId(logId) &&
+          isOwner(userId) &&
+          isValidWorkoutLog(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'exerciseId', 'exerciseName', 'date', 'weightKg', 'reps', 'sets', 'estimated1RM', 'notes'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdmin());
+      }
+
+      // SUBCOLLECTION: /users/{userId}/geminiChat/{messageId}
+      match /geminiChat/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isVerifiedEmail() &&
+          isValidId(userId) &&
+          isValidId(messageId) &&
+          isOwner(userId) &&
+          isValidGeminiChat(incoming(), userId);
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // ===============================================================
+    // COLLECTION: /subscriptionRequests/{requestId}
+    // ===============================================================
+    match /subscriptionRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedEmail() &&
+        isValidId(requestId) &&
+        isValidSubscriptionRequest(incoming(), requestId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        !('adminNote' in incoming()) &&
+        !('reviewedBy' in incoming()) &&
+        !('reviewedAt' in incoming());
+
+      allow update: if isVerifiedEmail() &&
+        isValidId(requestId) &&
+        isValidSubscriptionRequest(incoming(), requestId) &&
+        isAdmin() &&
+        incoming().requestId == existing().requestId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNote', 'reviewedBy', 'reviewedAt', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // ===============================================================
+    // COLLECTION: /adminLogs/{logId} (IMMUTABLE AUDIT LOG)
+    // ===============================================================
+    match /adminLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedEmail() &&
+        isValidId(logId) &&
+        isAdmin() &&
+        isValidAdminLog(incoming(), logId);
+
+      allow update, delete: if false;
+    }
+  }
+}
