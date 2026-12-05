@@ -24,22 +24,24 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
-      - name: Pin SDK to 36 (Capacitor template asks for 37)
-        run: |
-          sed -i 's/compileSdkVersion = 37/compileSdkVersion = 36/; s/targetSdkVersion = 37/targetSdkVersion = 36/' android/variables.gradle
-          grep -E 'compileSdkVersion|targetSdkVersion' android/variables.gradle
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
 
-      - name: Install Android SDK 36
+      - name: Install Android SDK 37 (preview channel)
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
           echo "Using $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+          yes | "$SDKMANAGER" --channel=3 --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "build-tools;37.0.0" || true
+          for ch in 3 2 1 0; do
+            "$SDKMANAGER" --channel=$ch "platforms;android-37" || true
+            if [ -d "$ANDROID_HOME/platforms/android-37" ]; then echo "android-37 installed from channel $ch"; break; fi
+          done
+          ls "$ANDROID_HOME/platforms"
+          test -d "$ANDROID_HOME/platforms/android-37"
 
       - name: Sync Capacitor
         run: npx cap sync android
@@ -49,21 +51,6 @@ jobs:
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             cp -v android-icons/mipmap-$d/*.png android/app/src/main/res/mipmap-$d/
           done
-
-      - name: Force androidx.core compatible with SDK 36
-        run: |
-          cat >> android/build.gradle <<'GRADLE_EOF'
-
-          allprojects {
-              configurations.all {
-                  resolutionStrategy {
-                      force 'androidx.core:core:1.16.0'
-                      force 'androidx.core:core-ktx:1.16.0'
-                  }
-              }
-          }
-          GRADLE_EOF
-          tail -12 android/build.gradle
 
       - name: Build debug APK
         working-directory: android
