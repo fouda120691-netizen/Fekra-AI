@@ -52,16 +52,18 @@ jobs:
 
       - name: Force androidx.core compatible with SDK 36
         run: |
-          cat >> android/app/build.gradle <<'GRADLE_EOF'
+          cat >> android/build.gradle <<'GRADLE_EOF'
 
-          configurations.all {
-              resolutionStrategy {
-                  force 'androidx.core:core:1.16.0'
-                  force 'androidx.core:core-ktx:1.16.0'
+          allprojects {
+              configurations.all {
+                  resolutionStrategy {
+                      force 'androidx.core:core:1.16.0'
+                      force 'androidx.core:core-ktx:1.16.0'
+                  }
               }
           }
           GRADLE_EOF
-          tail -12 android/app/build.gradle
+          tail -12 android/build.gradle
 
       - name: Build debug APK
         working-directory: android
