@@ -46,16 +46,9 @@ jobs:
 
       - name: Set FORMA shield icon
         run: |
-          SRC=src/assets/images/forma-icon-shield.png
-          for spec in "mdpi 48 108" "hdpi 72 162" "xhdpi 96 216" "xxhdpi 144 324" "xxxhdpi 192 432"; do
-            set -- $spec
-            DIR="android/app/src/main/res/mipmap-$1"
-            [ -d "$DIR" ] || continue
-            convert "$SRC" -resize ${2}x${2} "$DIR/ic_launcher.png"
-            convert "$SRC" -resize ${2}x${2} "$DIR/ic_launcher_round.png"
-            convert "$SRC" -resize ${3}x${3} "$DIR/ic_launcher_foreground.png"
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp -v android-icons/mipmap-$d/*.png android/app/src/main/res/mipmap-$d/
           done
-          ls android/app/src/main/res/mipmap-xxxhdpi/
 
       - name: Build debug APK
         working-directory: android
