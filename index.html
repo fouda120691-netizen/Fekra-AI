@@ -45,6 +45,14 @@
   </head>
   <body class="bg-[#08080A] text-[#F8F7F4] antialiased selection:bg-orange-600 selection:text-white font-['Cairo',sans-serif] overflow-x-hidden w-full max-w-full">
     <div id="root"></div>
+    <script>
+      // Native app shell (Capacitor) only: enable the app's built-in local
+      // preview mode (?autostart=1) so local features work with no backend.
+      // No effect in regular browsers, where window.Capacitor is undefined.
+      if (window.Capacitor && !/[?&]autostart=/.test(window.location.search)) {
+        window.location.replace(window.location.pathname + '?autostart=1' + window.location.hash);
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
