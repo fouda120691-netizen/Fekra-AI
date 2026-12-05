@@ -24,17 +24,22 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Pin SDK to 36 (Capacitor template asks for 37)
+        run: |
+          sed -i 's/compileSdkVersion = 37/compileSdkVersion = 36/; s/targetSdkVersion = 37/targetSdkVersion = 36/' android/variables.gradle
+          grep -E 'compileSdkVersion|targetSdkVersion' android/variables.gradle
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
 
-      - name: Install Android SDK 37
+      - name: Install Android SDK 36
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
           echo "Using $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Sync Capacitor
         run: npx cap sync android
@@ -44,6 +49,19 @@ jobs:
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             cp -v android-icons/mipmap-$d/*.png android/app/src/main/res/mipmap-$d/
           done
+
+      - name: Force androidx.core compatible with SDK 36
+        run: |
+          cat >> android/app/build.gradle <<'GRADLE_EOF'
+
+          configurations.all {
+              resolutionStrategy {
+                  force 'androidx.core:core:1.16.0'
+                  force 'androidx.core:core-ktx:1.16.0'
+              }
+          }
+          GRADLE_EOF
+          tail -12 android/app/build.gradle
 
       - name: Build debug APK
         working-directory: android
