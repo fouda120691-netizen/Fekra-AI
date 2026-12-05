@@ -29,17 +29,18 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Install Android SDK 37 (preview channel)
+      - name: Install Android SDK 37
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
           echo "Using $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          yes | "$SDKMANAGER" --channel=3 --licenses > /dev/null 2>&1 || true
           "$SDKMANAGER" "build-tools;37.0.0" || true
-          for ch in 3 2 1 0; do
-            "$SDKMANAGER" --channel=$ch "platforms;android-37" || true
-            if [ -d "$ANDROID_HOME/platforms/android-37" ]; then echo "android-37 installed from channel $ch"; break; fi
-          done
+          "$SDKMANAGER" "platforms;android-37.2" || true
+          ls "$ANDROID_HOME/platforms" || true
+          if [ ! -d "$ANDROID_HOME/platforms/android-37" ] && [ -d "$ANDROID_HOME/platforms/android-37.2" ]; then
+            cp -r "$ANDROID_HOME/platforms/android-37.2" "$ANDROID_HOME/platforms/android-37"
+            echo "Copied android-37.2 platform to android-37"
+          fi
           ls "$ANDROID_HOME/platforms"
           test -d "$ANDROID_HOME/platforms/android-37"
 
