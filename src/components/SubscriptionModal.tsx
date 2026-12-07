@@ -31,12 +31,14 @@ import { db, handleFirestoreError, OperationType, isOfflineError } from '../lib/
 import { useAuth } from '../context/AuthContext';
 import {
   SUBSCRIPTION_PLANS,
+  AppPlansSettings,
   BillingCycle,
   PaymentMethod,
   SubscriptionTier,
   SubscriptionRequestRecord,
-  getPlanPriceEGP,
+  getEffectivePlanPriceEGP,
   getCycleDurationDays,
+  normalizeAppPlansSettings,
   validateSubscriptionRequestInput,
   formatTierLabelAr,
   formatPaymentMethodAr,
@@ -68,6 +70,28 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
   const [myRequests, setMyRequests] = useState<SubscriptionRequestRecord[]>([]);
+  // Admin-managed prices & payment details (appSettings/plans); null = use built-in defaults
+  const [plansSettings, setPlansSettings] = useState<AppPlansSettings | null>(null);
+
+  // Subscribe to admin-managed plan prices (falls back to built-in prices when offline/missing)
+  useEffect(() => {
+    if (!isOpen) return;
+    const plansRef = doc(db, 'appSettings', 'plans');
+    const unsub = onSnapshot(
+      plansRef,
+      (snap) => {
+        if (snap.exists()) {
+          setPlansSettings(normalizeAppPlansSettings(snap.data() as Record<string, unknown>));
+        }
+      },
+      (err) => {
+        if (!isOfflineError(err)) {
+          console.warn('Could not load plan prices:', err);
+        }
+      }
+    );
+    return () => unsub();
+  }, [isOpen]);
 
   // Subscribe to user's own subscription requests (strictly filtered by userId per Firestore Pillar 8)
   useEffect(() => {
@@ -147,7 +171,12 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       requestedTier: validation.value.requestedTier,
       billingCycle: validation.value.billingCycle,
       durationDays: validation.value.durationDays,
-      amountEGP: validation.value.amountEGP,
+      // Amount always follows the admin-managed price (or the built-in default)
+      amountEGP: getEffectivePlanPriceEGP(
+        validation.value.requestedTier,
+        validation.value.billingCycle,
+        plansSettings
+      ),
       paymentMethod: validation.value.paymentMethod,
       paymentReference: validation.value.paymentReference,
       contactPhone: validation.value.contactPhone,
@@ -329,7 +358,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               const price =
                 tierId === 'free'
                   ? 0
-                  : getPlanPriceEGP(tierId, billingCycle);
+                  : getEffectivePlanPriceEGP(tierId, billingCycle, plansSettings);
               const isCurrent = effectiveTier === tierId;
               const isSelected = selectedTier === tierId;
 
@@ -442,7 +471,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                   <h3 className="text-sm sm:text-base font-black text-[#F8F7F4]">
                     تأكيد طلب تفعيل {formatTierLabelAr(selectedTier)} —{' '}
                     <span className="text-orange-400 tabular-nums">
-                      {getPlanPriceEGP(selectedTier, billingCycle)} ج.م
+                      {getEffectivePlanPriceEGP(selectedTier, billingCycle, plansSettings)} ج.م
                     </span>
                   </h3>
                 </div>
@@ -450,6 +479,39 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                   المدة: {getCycleDurationDays(billingCycle)} يوم
                 </span>
               </div>
+
+              {/* Admin-managed payment details */}
+              {(plansSettings?.instapayNumber ||
+                plansSettings?.vodafoneCashNumber ||
+                plansSettings?.bankAccount) && (
+                <div className="p-3.5 rounded-xl bg-[#0B0B0E] border border-white/[0.08] text-xs space-y-1.5">
+                  <div className="font-bold text-stone-300">
+                    بيانات الدفع المعتمدة من الإدارة — حوّل المبلغ ثم أدخل رقم المرجع:
+                  </div>
+                  {plansSettings.instapayNumber && (
+                    <div>
+                      <span className="text-stone-500">إنستا باي: </span>
+                      <span className="text-orange-300 font-mono font-bold" dir="ltr">
+                        {plansSettings.instapayNumber}
+                      </span>
+                    </div>
+                  )}
+                  {plansSettings.vodafoneCashNumber && (
+                    <div>
+                      <span className="text-stone-500">فودافون كاش: </span>
+                      <span className="text-orange-300 font-mono font-bold" dir="ltr">
+                        {plansSettings.vodafoneCashNumber}
+                      </span>
+                    </div>
+                  )}
+                  {plansSettings.bankAccount && (
+                    <div>
+                      <span className="text-stone-500">تحويل بنكي: </span>
+                      <span className="text-orange-300 font-bold">{plansSettings.bankAccount}</span>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

@@ -12,6 +12,7 @@ import {
   TrendingUp,
   Search,
   X,
+  Check,
   CheckCircle2,
   XCircle,
   Ban,
@@ -20,6 +21,14 @@ import {
   Sparkles,
   AlertTriangle,
   CalendarPlus,
+  Copy,
+  LogOut,
+  Megaphone,
+  Share2,
+  Tag,
+  UserMinus,
+  UserPlus,
+  Wallet,
 } from 'lucide-react';
 import {
   collection,
@@ -32,6 +41,8 @@ import { db, handleFirestoreError, OperationType, isOfflineError } from '../lib/
 import { useAuth } from '../context/AuthContext';
 import {
   ADMIN_EMAIL,
+  AppPlansSettings,
+  DEFAULT_APP_PLANS_SETTINGS,
   MemberRecordSummary,
   SubscriptionRequestRecord,
   SubscriptionTier,
@@ -39,6 +50,7 @@ import {
   calculateExpiryIso,
   getDaysRemaining,
   isAdminEmail,
+  normalizeAppPlansSettings,
   formatTierLabelAr,
   formatPaymentMethodAr,
   formatBillingCycleAr,
@@ -56,7 +68,8 @@ interface AdminLogRecord {
     | 'reject_request'
     | 'suspend_member'
     | 'reactivate_member'
-    | 'update_role';
+    | 'update_role'
+    | 'update_plans';
   targetUserId: string;
   targetEmail?: string;
   summary: string;
@@ -76,7 +89,7 @@ function buildDevPreviewMembers(): MemberRecordSummary[] {
       userId: 'admin_owner',
       displayName: 'أحمد فودة (المالك)',
       email: ADMIN_EMAIL,
-      role: 'admin',
+      role: 'super_admin',
       accountStatus: 'active',
       subscriptionTier: 'vip',
       subscriptionStatus: 'active',
@@ -156,9 +169,10 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { user, isAdmin, isDevAdminPreview } = useAuth();
+  const { user, isAdmin, isSuperAdmin, isDevAdminPreview } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'members' | 'requests' | 'logs'>('members');
+  type AdminTab = 'members' | 'requests' | 'logs' | 'admins' | 'plans' | 'invite';
+  const [activeTab, setActiveTab] = useState<AdminTab>('members');
   const [members, setMembers] = useState<MemberRecordSummary[]>([]);
   const [requests, setRequests] = useState<SubscriptionRequestRecord[]>([]);
   const [logs, setLogs] = useState<AdminLogRecord[]>([]);
@@ -167,6 +181,26 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [adminFeedback, setAdminFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [rejectNotes, setRejectNotes] = useState<Record<string, string>>({});
+  const [plans, setPlans] = useState<AppPlansSettings | null>(null);
+  const [plansDraft, setPlansDraft] = useState<AppPlansSettings>(DEFAULT_APP_PLANS_SETTINGS);
+  const [plansSaving, setPlansSaving] = useState(false);
+  const [inviteCopied, setInviteCopied] = useState(false);
+
+  const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.fouda.forma';
+  const APK_DOWNLOAD_URL = 'https://github.com/fouda120691-netizen/Fekra-AI/actions/runs/47500033059';
+
+  const inviteText = useMemo(() => {
+    const p = plans || DEFAULT_APP_PLANS_SETTINGS;
+    return [
+      'حمّل تطبيق فورمة FORMA — مدربك الذكي للياقة والتغذية!',
+      'خطط دايت مصرية، تمارين جيم وبيت، متابعة مياه ونوم، وكوتش ذكاء اصطناعي.',
+      '',
+      `الباقات المدفوعة: باقة Pro بـ ${p.proMonthly} ج.م شهرياً، وباقة VIP بـ ${p.vipMonthly} ج.م شهرياً — التفعيل عبر إنستا باي أو فودافون كاش أو تحويل بنكي.`,
+      '',
+      `رابط المتجر (بعد النشر): ${PLAY_STORE_URL}`,
+      `رابط تحميل نسخة APK التجريبية: ${APK_DOWNLOAD_URL}`,
+    ].join('\n');
+  }, [plans]);
 
   // Subscribe to live Firestore admin collections (or dev preview state)
   useEffect(() => {
@@ -204,7 +238,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
               userId: d.id,
               displayName: data.displayName || 'عضو فورمة FORMA',
               email: data.email || '',
-              role: data.role || (isAdminEmail(data.email) ? 'admin' : 'member'),
+              role: data.role || (isAdminEmail(data.email) ? 'super_admin' : 'member'),
               accountStatus: data.accountStatus || 'active',
               subscriptionTier: data.subscriptionTier || 'free',
               subscriptionStatus: data.subscriptionStatus || 'active',
@@ -262,6 +296,38 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
       unsubRequests();
       unsubLogs();
     };
+  }, [isOpen, isAdmin, isDevAdminPreview, user]);
+
+  // Load editable plan prices & payment details (appSettings/plans)
+  useEffect(() => {
+    if (!isOpen || !isAdmin) return;
+
+    if (isDevAdminPreview || !user) {
+      // Local preview: prices come from the built-in defaults (no Firestore doc).
+      setPlans((prev) => prev || DEFAULT_APP_PLANS_SETTINGS);
+      return;
+    }
+
+    const plansRef = doc(db, 'appSettings', 'plans');
+    const unsub = onSnapshot(
+      plansRef,
+      (snap) => {
+        if (snap.exists()) {
+          const normalized = normalizeAppPlansSettings(snap.data() as Record<string, unknown>);
+          setPlans(normalized);
+          setPlansDraft(normalized);
+        } else {
+          setPlans(null);
+          setPlansDraft(DEFAULT_APP_PLANS_SETTINGS);
+        }
+      },
+      (err) => {
+        if (!isOfflineError(err)) {
+          console.warn('Admin plans snapshot error:', err);
+        }
+      }
+    );
+    return () => unsub();
   }, [isOpen, isAdmin, isDevAdminPreview, user]);
 
   const stats = useMemo(() => calculateAdminStats(members, requests), [members, requests]);
@@ -417,6 +483,146 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     }
   };
 
+  // Super Admin only: promote a member to admin, or revoke admin from an admin.
+  // The owner (bootstrap email) and the current user can never be demoted.
+  const handleChangeRole = async (member: MemberRecordSummary, newRole: 'admin' | 'member') => {
+    if (!isSuperAdmin) return;
+    if (isAdminEmail(member.email) || member.userId === user?.uid) return;
+    setBusyId(member.userId);
+    setAdminFeedback(null);
+    const nowIso = new Date().toISOString();
+
+    try {
+      if (isDevAdminPreview || !user) {
+        setMembers((prev) =>
+          prev.map((m) =>
+            m.userId === member.userId ? { ...m, role: newRole, updatedAt: nowIso } : m
+          )
+        );
+      } else {
+        await updateDoc(doc(db, 'users', member.userId), {
+          role: newRole,
+          updatedAt: nowIso,
+        });
+      }
+
+      const summary =
+        newRole === 'admin'
+          ? `ترقية العضو ${member.email} إلى مشرف (admin)`
+          : `إلغاء صلاحية الإشراف عن ${member.email} وإرجاعه عضواً`;
+      await writeAuditLog('update_role', member.userId, member.email, summary);
+      setAdminFeedback({ type: 'ok', text: summary });
+    } catch (err) {
+      if (!isOfflineError(err)) {
+        try {
+          handleFirestoreError(err, OperationType.UPDATE, `users/${member.userId}`);
+        } catch {
+          setAdminFeedback({ type: 'err', text: 'تعذر تغيير صلاحية العضو. تحقق من صلاحيات السوبر أدمن.' });
+        }
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // Super Admin only: save plan prices & payment details to appSettings/plans.
+  const handleSavePlans = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isSuperAdmin) return;
+    setPlansSaving(true);
+    setAdminFeedback(null);
+    const nowIso = new Date().toISOString();
+
+    const payload: AppPlansSettings = {
+      ...plansDraft,
+      updatedAt: nowIso,
+      updatedBy: (user?.email || ADMIN_EMAIL).toLowerCase(),
+    };
+
+    const prices = [
+      payload.proMonthly,
+      payload.proQuarterly,
+      payload.proYearly,
+      payload.vipMonthly,
+      payload.vipQuarterly,
+      payload.vipYearly,
+    ];
+    if (prices.some((v) => typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 100000)) {
+      setAdminFeedback({ type: 'err', text: 'يرجى إدخال أسعار صحيحة بين 0 و 100000 ج.م.' });
+      setPlansSaving(false);
+      return;
+    }
+
+    try {
+      if (isDevAdminPreview || !user) {
+        setPlans(payload);
+      } else {
+        await setDoc(doc(db, 'appSettings', 'plans'), payload, { merge: true });
+      }
+
+      const summary = `تحديث أسعار الباقات: Pro ${payload.proMonthly}/${payload.proQuarterly}/${payload.proYearly} ج.م، VIP ${payload.vipMonthly}/${payload.vipQuarterly}/${payload.vipYearly} ج.م`;
+      await writeAuditLog(
+        'update_plans',
+        user?.uid || 'admin_owner',
+        (user?.email || ADMIN_EMAIL).toLowerCase(),
+        summary
+      );
+      setAdminFeedback({ type: 'ok', text: 'تم حفظ أسعار الباقات وبيانات الدفع بنجاح.' });
+    } catch (err) {
+      if (!isOfflineError(err)) {
+        try {
+          handleFirestoreError(err, OperationType.UPDATE, 'appSettings/plans');
+        } catch {
+          setAdminFeedback({ type: 'err', text: 'تعذر حفظ الباقات. تحقق من صلاحيات السوبر أدمن.' });
+        }
+      }
+    } finally {
+      setPlansSaving(false);
+    }
+  };
+
+  const handleExitOwnerMode = () => {
+    try {
+      localStorage.removeItem('fekra_owner_mode');
+    } catch {}
+    window.location.href = `${window.location.pathname}?autostart=1${window.location.hash}`;
+  };
+
+  const handleCopyInvite = async () => {
+    const copied = async () => {
+      setInviteCopied(true);
+      window.setTimeout(() => setInviteCopied(false), 2500);
+    };
+    try {
+      await navigator.clipboard.writeText(inviteText);
+      await copied();
+    } catch {
+      // Fallback for older browsers / non-secure contexts
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = inviteText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        await copied();
+      } catch {
+        setAdminFeedback({ type: 'err', text: 'تعذر النسخ تلقائياً — انسخ النص يدوياً.' });
+      }
+    }
+  };
+
+  const handleShareInvite = async () => {
+    if (typeof navigator.share !== 'function') return;
+    try {
+      await navigator.share({ title: 'فورمة FORMA', text: inviteText });
+    } catch {
+      // User dismissed the share sheet — not an error.
+    }
+  };
+
   const handleApproveRequest = async (req: SubscriptionRequestRecord) => {
     setBusyId(req.requestId);
     setAdminFeedback(null);
@@ -514,6 +720,46 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     }
   };
 
+  const renderPriceField = (
+    label: string,
+    key: 'proMonthly' | 'proQuarterly' | 'proYearly' | 'vipMonthly' | 'vipQuarterly' | 'vipYearly'
+  ) => (
+    <label className="block">
+      <span className="block text-xs font-bold text-stone-300 mb-1.5">{label}</span>
+      <input
+        type="number"
+        min={0}
+        max={100000}
+        value={plansDraft[key]}
+        onChange={(e) =>
+          setPlansDraft((prev) => ({
+            ...prev,
+            [key]: Math.max(0, Math.min(100000, Number(e.target.value) || 0)),
+          }))
+        }
+        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/[0.1] text-sm text-[#F8F7F4] focus:outline-none focus:border-orange-500 tabular-nums"
+      />
+    </label>
+  );
+
+  const renderPaymentField = (
+    label: string,
+    key: 'instapayNumber' | 'vodafoneCashNumber' | 'bankAccount',
+    placeholder: string
+  ) => (
+    <label className="block">
+      <span className="block text-xs font-bold text-stone-300 mb-1.5">{label}</span>
+      <input
+        type="text"
+        value={plansDraft[key]}
+        maxLength={200}
+        onChange={(e) => setPlansDraft((prev) => ({ ...prev, [key]: e.target.value }))}
+        placeholder={placeholder}
+        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/[0.1] text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500"
+      />
+    </label>
+  );
+
   return (
     <div
       className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
@@ -554,6 +800,26 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         </div>
 
         <div className="p-4 sm:p-7 space-y-6">
+          {/* Local owner mode banner (offline APK / localhost preview only) */}
+          {isDevAdminPreview && (
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-amber-950/50 border border-amber-500/40 text-xs">
+              <div className="flex items-center gap-2 text-amber-200">
+                <Shield className="w-4 h-4 text-amber-400 shrink-0" />
+                <span className="font-bold leading-relaxed">
+                  وضع المالك المحلي — بيانات تجريبية على الجهاز فقط، ولا تؤثر على بيانات المستخدمين الحقيقية
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleExitOwnerMode}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A1A20] hover:bg-[#23232B] text-stone-200 border border-white/[0.1] text-xs font-bold transition cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>الخروج من وضع المالك</span>
+              </button>
+            </div>
+          )}
+
           {/* 4 KPI Summary Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="p-4 rounded-2xl bg-[#121217] border border-white/[0.08]">
@@ -629,11 +895,11 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
           )}
 
           {/* Navigation Tabs */}
-          <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-[#121217] border border-white/[0.07]">
+          <div className="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-[#121217] border border-white/[0.07]">
             <button
               type="button"
               onClick={() => setActiveTab('members')}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'members'
                   ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow'
                   : 'text-stone-400 hover:text-white'
@@ -646,7 +912,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('requests')}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'requests'
                   ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow'
                   : 'text-stone-400 hover:text-white'
@@ -662,7 +928,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('logs')}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'logs'
                   ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow'
                   : 'text-stone-400 hover:text-white'
@@ -670,6 +936,52 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
             >
               <FileText className="w-4 h-4 shrink-0" />
               <span>سجل الأمان ({logs.length})</span>
+            </button>
+
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('admins')}
+                className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer whitespace-nowrap ${
+                  activeTab === 'admins'
+                    ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow'
+                    : 'text-stone-400 hover:text-white'
+                }`}
+              >
+                <Shield className="w-4 h-4 shrink-0" />
+                <span>
+                  المشرفون (
+                  {members.filter((m) => m.role === 'admin' || m.role === 'super_admin').length})
+                </span>
+              </button>
+            )}
+
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('plans')}
+                className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer whitespace-nowrap ${
+                  activeTab === 'plans'
+                    ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow'
+                    : 'text-stone-400 hover:text-white'
+                }`}
+              >
+                <Tag className="w-4 h-4 shrink-0" />
+                <span>الباقات والأسعار</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('invite')}
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer whitespace-nowrap ${
+                activeTab === 'invite'
+                  ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow'
+                  : 'text-stone-400 hover:text-white'
+              }`}
+            >
+              <Megaphone className="w-4 h-4 shrink-0" />
+              <span>دعوة مستخدمين</span>
             </button>
           </div>
 
@@ -742,9 +1054,14 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                               <span className="font-black text-sm sm:text-base text-[#F8F7F4]">
                                 {member.displayName}
                               </span>
+                              {member.role === 'super_admin' && (
+                                <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-500/25 text-amber-300 border border-amber-500/40 font-bold">
+                                  المالك / Super Admin
+                                </span>
+                              )}
                               {member.role === 'admin' && (
                                 <span className="text-[10px] px-2 py-0.5 rounded-md bg-red-600/25 text-red-300 border border-red-500/40 font-bold">
-                                  مالك / Admin
+                                  مشرف
                                 </span>
                               )}
                               <span
@@ -867,6 +1184,32 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                   </>
                                 )}
                               </button>
+
+                              {isSuperAdmin && member.role === 'member' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleChangeRole(member, 'admin')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                                  title="ترقية هذا العضو إلى مشرف (صلاحيات إدارة الأعضاء والاشتراكات)"
+                                >
+                                  <UserPlus className="w-3.5 h-3.5" />
+                                  <span>ترقية لمشرف</span>
+                                </button>
+                              )}
+
+                              {isSuperAdmin && member.role === 'admin' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleChangeRole(member, 'member')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#17171D] hover:bg-[#23232B] text-stone-300 border border-white/[0.1] text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                                  title="إلغاء صلاحية الإشراف وإرجاع هذا العضو لحساب عادي"
+                                >
+                                  <UserMinus className="w-3.5 h-3.5" />
+                                  <span>إلغاء الإشراف</span>
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -1021,6 +1364,203 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                   </div>
                 ))
               )}
+            </div>
+          )}
+
+          {/* TAB 4: ADMINS MANAGEMENT (Super Admin only) */}
+          {activeTab === 'admins' && isSuperAdmin && (
+            <div className="space-y-3">
+              <div className="p-3.5 rounded-xl bg-[#111115] border border-white/[0.06] text-xs text-stone-400 leading-relaxed">
+                المشرفون يظهرون هنا فقط. يمكنك ترقية أي عضو إلى مشرف أو إلغاء إشرافه من تبويب «الأعضاء» أو من هنا — ولا يمكن أبداً إلغاء إشراف المالك (Super Admin) أو إشراف نفسك.
+              </div>
+              {members.filter((m) => m.role === 'admin' || m.role === 'super_admin').length === 0 ? (
+                <div className="py-12 text-center rounded-2xl bg-[#111115] border border-white/[0.06] text-stone-400 text-sm">
+                  لا يوجد مشرفون بعد — رقِّ أي عضو من تبويب الأعضاء.
+                </div>
+              ) : (
+                members
+                  .filter((m) => m.role === 'admin' || m.role === 'super_admin')
+                  .map((member) => {
+                    const isProtected =
+                      isAdminEmail(member.email) || member.userId === user?.uid;
+                    const isBusy = busyId === member.userId;
+                    return (
+                      <div
+                        key={member.userId}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[#121217] border border-white/[0.08]"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-black text-sm text-[#F8F7F4]">
+                              {member.displayName}
+                            </span>
+                            {member.role === 'super_admin' ? (
+                              <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-500/25 text-amber-300 border border-amber-500/40 font-bold">
+                                المالك / Super Admin
+                              </span>
+                            ) : (
+                              <span className="text-[10px] px-2 py-0.5 rounded-md bg-red-600/25 text-red-300 border border-red-500/40 font-bold">
+                                مشرف
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-stone-400 font-mono truncate">
+                            {member.email}
+                          </div>
+                        </div>
+                        {member.role === 'admin' && !isProtected && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleChangeRole(member, 'member')}
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#17171D] hover:bg-[#23232B] text-stone-300 border border-white/[0.1] text-xs font-bold transition cursor-pointer disabled:opacity-50 shrink-0"
+                          >
+                            <UserMinus className="w-3.5 h-3.5" />
+                            <span>إلغاء الإشراف</span>
+                          </button>
+                        )}
+                        {isProtected && (
+                          <span className="text-[11px] text-stone-500 font-bold shrink-0">
+                            محمي — لا يمكن تغيير صلاحيته
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })
+              )}
+            </div>
+          )}
+
+          {/* TAB 5: PLANS & PRICES (Super Admin only) */}
+          {activeTab === 'plans' && isSuperAdmin && (
+            <form onSubmit={handleSavePlans} className="space-y-5">
+              <div className="p-3.5 rounded-xl bg-[#111115] border border-white/[0.06] text-xs text-stone-400 leading-relaxed">
+                هذه الأسعار وبيانات الدفع هي التي تظهر للمستخدمين في نافذة الاشتراكات. أي تعديل هنا
+                يُحفظ في قاعدة البيانات ويظهر فوراً لكل المستخدمين، ويُسجَّل في سجل الأمان.
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-4 rounded-2xl bg-[#121217] border border-orange-500/25 space-y-3">
+                  <h4 className="flex items-center gap-2 text-sm font-black text-[#F8F7F4]">
+                    <Crown className="w-4 h-4 text-orange-400" />
+                    باقة Pro الاحترافية
+                  </h4>
+                  {renderPriceField('السعر الشهري (ج.م)', 'proMonthly')}
+                  {renderPriceField('السعر ربع السنوي — 3 شهور (ج.م)', 'proQuarterly')}
+                  {renderPriceField('السعر السنوي (ج.م)', 'proYearly')}
+                </div>
+
+                <div className="p-4 rounded-2xl bg-[#121217] border border-red-500/25 space-y-3">
+                  <h4 className="flex items-center gap-2 text-sm font-black text-[#F8F7F4]">
+                    <Crown className="w-4 h-4 text-amber-400" />
+                    باقة VIP النخبة
+                  </h4>
+                  {renderPriceField('السعر الشهري (ج.م)', 'vipMonthly')}
+                  {renderPriceField('السعر ربع السنوي — 3 شهور (ج.م)', 'vipQuarterly')}
+                  {renderPriceField('السعر السنوي (ج.م)', 'vipYearly')}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-[#121217] border border-white/[0.08] space-y-3">
+                <h4 className="flex items-center gap-2 text-sm font-black text-[#F8F7F4]">
+                  <Wallet className="w-4 h-4 text-emerald-400" />
+                  بيانات الدفع الظاهرة للمستخدمين
+                </h4>
+                {renderPaymentField('رقم إنستا باي (InstaPay)', 'instapayNumber', 'مثال: 01012345678')}
+                {renderPaymentField('رقم فودافون كاش', 'vodafoneCashNumber', 'مثال: 01012345678')}
+                {renderPaymentField('رقم الحساب البنكي', 'bankAccount', 'مثال: اسم البنك — رقم الحساب')}
+                <p className="text-[11px] text-stone-500 leading-relaxed">
+                  اترك أي حقل فارغاً إذا لم يكن متاحاً — الحقول الفارغة لا تظهر للمستخدمين.
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                {plans?.updatedAt ? (
+                  <p className="text-[11px] text-stone-500">
+                    آخر تحديث: {new Date(plans.updatedAt).toLocaleString('ar-EG')}
+                    {plans.updatedBy ? ` · بواسطة ${plans.updatedBy}` : ''}
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-stone-500">
+                    لم يتم حفظ أسعار مخصصة بعد — تُعرض الأسعار الافتراضية للمستخدمين.
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={plansSaving}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 disabled:opacity-60 text-white text-xs sm:text-sm font-black transition cursor-pointer"
+                >
+                  {plansSaving ? 'جاري الحفظ...' : 'حفظ الباقات والأسعار'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* TAB 6: INVITE USERS (Admin & Super Admin) */}
+          {activeTab === 'invite' && (
+            <div className="space-y-4">
+              <div className="p-3.5 rounded-xl bg-[#111115] border border-white/[0.06] text-xs text-stone-400 leading-relaxed">
+                انسخ نص الدعوة وشاركه مع أي شخص تريد أن يستخدم التطبيق — يحتوي على أسعار الباقتين
+                المدفوعتين ورابط المتجر ورابط نسخة APK التجريبية.
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-300 mb-1.5">نص الدعوة</label>
+                <textarea
+                  readOnly
+                  value={inviteText}
+                  rows={8}
+                  dir="rtl"
+                  className="w-full px-3.5 py-3 rounded-xl bg-[#0B0B0E] border border-white/[0.1] text-xs sm:text-sm text-[#F8F7F4] leading-relaxed focus:outline-none focus:border-orange-500 resize-y"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyInvite}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 text-white text-xs sm:text-sm font-black transition cursor-pointer"
+                >
+                  {inviteCopied ? (
+                    <>
+                      <Check className="w-4 h-4" />
+                      <span>تم النسخ</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" />
+                      <span>نسخ نص الدعوة</span>
+                    </>
+                  )}
+                </button>
+                {typeof navigator.share === 'function' && (
+                  <button
+                    type="button"
+                    onClick={handleShareInvite}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1A1A20] hover:bg-[#23232B] text-stone-200 border border-white/[0.1] text-xs sm:text-sm font-bold transition cursor-pointer"
+                  >
+                    <Share2 className="w-4 h-4 text-orange-400" />
+                    <span>مشاركة</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-4 rounded-2xl bg-[#121217] border border-white/[0.08] space-y-1.5">
+                  <div className="text-xs font-black text-[#F8F7F4]">رابط المتجر — بعد النشر</div>
+                  <div className="text-[11px] text-stone-400 break-all font-mono" dir="ltr">
+                    {PLAY_STORE_URL}
+                  </div>
+                </div>
+                <div className="p-4 rounded-2xl bg-[#121217] border border-white/[0.08] space-y-1.5">
+                  <div className="text-xs font-black text-[#F8F7F4]">
+                    رابط تحميل نسخة APK التجريبية
+                  </div>
+                  <div className="text-[11px] text-stone-400 break-all font-mono" dir="ltr">
+                    {APK_DOWNLOAD_URL}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>

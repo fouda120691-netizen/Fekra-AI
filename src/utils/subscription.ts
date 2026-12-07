@@ -8,7 +8,7 @@ export const FREE_DAILY_AI_LIMIT = 0;
 export const FREE_MEAL_ALTERNATIVES_LIMIT = 2;
 export const FREE_VAULT_COMMANDS_LIMIT = 0;
 
-export type UserRole = 'member' | 'admin';
+export type UserRole = 'member' | 'admin' | 'super_admin';
 export type AccountStatus = 'active' | 'suspended';
 export type SubscriptionTier = 'free' | 'pro' | 'vip';
 export type SubscriptionStatus = 'active' | 'trial' | 'expired' | 'canceled';
@@ -153,6 +153,22 @@ export function isAdminEmail(email?: string | null): boolean {
   return normalizeEmail(email) === ADMIN_EMAIL;
 }
 
+/** The app owner (bootstrap super admin) — the only email that can grant/revoke admin roles. */
+export function isSuperAdminEmail(email?: string | null): boolean {
+  return normalizeEmail(email) === ADMIN_EMAIL;
+}
+
+export function isSuperAdminUser(
+  profile?: { role?: UserRole; email?: string | null } | null,
+  authEmail?: string | null,
+  emailVerified: boolean = true
+): boolean {
+  if (!emailVerified) return false;
+  if (isSuperAdminEmail(authEmail)) return true;
+  if (profile?.role === 'super_admin') return true;
+  return false;
+}
+
 export function isAdminUser(
   profile?: { role?: UserRole; email?: string | null } | null,
   authEmail?: string | null,
@@ -161,7 +177,7 @@ export function isAdminUser(
   if (emailVerified && isAdminEmail(authEmail)) {
     return true;
   }
-  if (profile?.role === 'admin' && emailVerified) {
+  if (profile && (profile.role === 'admin' || profile.role === 'super_admin') && emailVerified) {
     return true;
   }
   return false;
@@ -185,6 +201,77 @@ export function getPlanPriceEGP(tier: 'pro' | 'vip', cycle: BillingCycle): numbe
   return plan.yearlyPriceEGP;
 }
 
+/**
+ * Super-admin-editable plan prices & payment details, stored in Firestore
+ * collection `appSettings`, document `plans`. When the doc is missing or the
+ * app is offline, callers fall back to SUBSCRIPTION_PLANS constants.
+ */
+export interface AppPlansSettings {
+  proMonthly: number;
+  proQuarterly: number;
+  proYearly: number;
+  vipMonthly: number;
+  vipQuarterly: number;
+  vipYearly: number;
+  instapayNumber: string;
+  vodafoneCashNumber: string;
+  bankAccount: string;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+}
+
+export const DEFAULT_APP_PLANS_SETTINGS: AppPlansSettings = {
+  proMonthly: SUBSCRIPTION_PLANS.pro.monthlyPriceEGP,
+  proQuarterly: SUBSCRIPTION_PLANS.pro.quarterlyPriceEGP,
+  proYearly: SUBSCRIPTION_PLANS.pro.yearlyPriceEGP,
+  vipMonthly: SUBSCRIPTION_PLANS.vip.monthlyPriceEGP,
+  vipQuarterly: SUBSCRIPTION_PLANS.vip.quarterlyPriceEGP,
+  vipYearly: SUBSCRIPTION_PLANS.vip.yearlyPriceEGP,
+  instapayNumber: '',
+  vodafoneCashNumber: '',
+  bankAccount: '',
+};
+
+export function getEffectivePlanPriceEGP(
+  tier: 'pro' | 'vip',
+  cycle: BillingCycle,
+  settings?: AppPlansSettings | null
+): number {
+  if (!settings) return getPlanPriceEGP(tier, cycle);
+  const pick = (monthly: number, quarterly: number, yearly: number): number => {
+    const value = cycle === 'monthly' ? monthly : cycle === 'quarterly' ? quarterly : yearly;
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0
+      ? value
+      : getPlanPriceEGP(tier, cycle);
+  };
+  if (tier === 'pro') return pick(settings.proMonthly, settings.proQuarterly, settings.proYearly);
+  return pick(settings.vipMonthly, settings.vipQuarterly, settings.vipYearly);
+}
+
+export function normalizeAppPlansSettings(raw: Record<string, unknown>): AppPlansSettings {
+  const num = (key: keyof AppPlansSettings, fallback: number): number => {
+    const v = raw[key];
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000 ? v : fallback;
+  };
+  const str = (key: keyof AppPlansSettings): string => {
+    const v = raw[key];
+    return typeof v === 'string' ? v.slice(0, 200) : '';
+  };
+  return {
+    proMonthly: num('proMonthly', DEFAULT_APP_PLANS_SETTINGS.proMonthly),
+    proQuarterly: num('proQuarterly', DEFAULT_APP_PLANS_SETTINGS.proQuarterly),
+    proYearly: num('proYearly', DEFAULT_APP_PLANS_SETTINGS.proYearly),
+    vipMonthly: num('vipMonthly', DEFAULT_APP_PLANS_SETTINGS.vipMonthly),
+    vipQuarterly: num('vipQuarterly', DEFAULT_APP_PLANS_SETTINGS.vipQuarterly),
+    vipYearly: num('vipYearly', DEFAULT_APP_PLANS_SETTINGS.vipYearly),
+    instapayNumber: str('instapayNumber'),
+    vodafoneCashNumber: str('vodafoneCashNumber'),
+    bankAccount: str('bankAccount'),
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
+    updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : null,
+  };
+}
+
 export function getDaysRemaining(
   expiresAt?: string | null,
   nowMs: number = Date.now()
@@ -203,7 +290,7 @@ export function isSubscriptionActive(
 ): boolean {
   if (!profile) return false;
   if (profile.accountStatus === 'suspended') return false;
-  if (profile.role === 'admin' || isAdminEmail(profile.email)) return true;
+  if (profile.role === 'admin' || profile.role === 'super_admin' || isAdminEmail(profile.email)) return true;
 
   const tier = profile.subscriptionTier || 'free';
   if (tier === 'free') return false;
@@ -223,7 +310,7 @@ export function getEffectiveTier(
 ): SubscriptionTier {
   if (!profile) return 'free';
   if (profile.accountStatus === 'suspended') return 'free';
-  if (profile.role === 'admin' || isAdminEmail(profile.email)) return 'vip';
+  if (profile.role === 'admin' || profile.role === 'super_admin' || isAdminEmail(profile.email)) return 'vip';
 
   const tier = profile.subscriptionTier || 'free';
   if (tier === 'free') return 'free';
@@ -363,7 +450,7 @@ export function calculateAdminStats(
       suspendedCount += 1;
       continue;
     }
-    const isAdmin = m.role === 'admin' || isAdminEmail(m.email);
+    const isAdmin = m.role === 'admin' || m.role === 'super_admin' || isAdminEmail(m.email);
     const activePaid = !isAdmin && isSubscriptionActive(m, nowMs);
     if (activePaid && m.subscriptionTier === 'vip') {
       vipCount += 1;

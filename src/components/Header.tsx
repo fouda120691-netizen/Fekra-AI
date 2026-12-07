@@ -19,7 +19,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { UserStats, formatGoalLabel } from '../utils/fitness-calculator';
-import { SubscriptionTier, formatTierLabelAr } from '../utils/subscription';
+import { SubscriptionTier, formatTierLabelAr, ADMIN_EMAIL, normalizeEmail } from '../utils/subscription';
 import { useNotifications } from '../context/NotificationContext';
 import formaIcon from '../assets/images/forma-icon-shield.png';
 
@@ -57,19 +57,39 @@ export const Header: React.FC<HeaderProps> = ({
   const [isNotifDropdownOpen, setIsNotifDropdownOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
   const { history, clearHistory, markAllAsRead, unreadCount, settings } = useNotifications();
+  const [isOwnerPromptOpen, setIsOwnerPromptOpen] = useState(false);
+  const [ownerEmailInput, setOwnerEmailInput] = useState('');
+  const [ownerEmailError, setOwnerEmailError] = useState<string | null>(null);
 
-  // Close dropdown on outside click
+  const handleOwnerSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (normalizeEmail(ownerEmailInput) === ADMIN_EMAIL) {
+      try {
+        localStorage.setItem('fekra_owner_mode', '1');
+      } catch {}
+      setIsOwnerPromptOpen(false);
+      window.location.href = `${window.location.pathname}?autostart=admin${window.location.hash}`;
+    } else {
+      setOwnerEmailError('هذا البريد ليس بريد المالك');
+    }
+  };
+
+  // Close dropdown on outside click / tap
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
+    function handleClickOutside(event: MouseEvent | TouchEvent | PointerEvent) {
       if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
         setIsNotifDropdownOpen(false);
       }
     }
     if (isNotifDropdownOpen) {
       document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('touchstart', handleClickOutside);
+      document.addEventListener('pointerdown', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+      document.removeEventListener('pointerdown', handleClickOutside);
     };
   }, [isNotifDropdownOpen]);
   return (
@@ -179,6 +199,24 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
               <Sliders className="w-3.5 h-3.5 text-stone-400 group-hover:text-orange-400 hidden sm:block mr-0.5" />
             </button>
+
+            {/* Owner entry (offline APK / preview): opens the local admin dashboard */}
+            {!isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOwnerEmailInput('');
+                  setOwnerEmailError(null);
+                  setIsOwnerPromptOpen(true);
+                }}
+                className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-xl bg-[#141418] hover:bg-[#1C1917] border border-white/[0.08] hover:border-orange-500/40 transition text-orange-300 hover:text-orange-200 font-bold text-xs sm:text-sm shrink-0 cursor-pointer"
+                title="دخول المالك — فتح لوحة الإدارة المحلية"
+                aria-label="دخول المالك"
+              >
+                <Shield className="w-4 h-4" />
+                <span className="hidden sm:inline">دخول المالك</span>
+              </button>
+            )}
 
             {/* Notification Center Bell Trigger & Dropdown */}
             <div className="relative" ref={notifRef}>
@@ -400,6 +438,72 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </nav>
       </div>
+
+      {/* Owner email prompt (local preview admin access) */}
+      {isOwnerPromptOpen && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="دخول المالك"
+          onClick={() => setIsOwnerPromptOpen(false)}
+        >
+          <form
+            onSubmit={handleOwnerSubmit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl bg-[#111114] border border-orange-500/35 shadow-[0_24px_60px_rgba(0,0,0,0.85)] p-5 space-y-4 text-[#F8F7F4]"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-red-700 to-orange-600 flex items-center justify-center shrink-0">
+                <Shield className="w-4.5 h-4.5 text-white" />
+              </div>
+              <div>
+                <h3 className="text-sm font-black">دخول المالك</h3>
+                <p className="text-[11px] text-stone-400">
+                  أدخل بريد المالك لفتح لوحة الإدارة المحلية (بيانات تجريبية على الجهاز)
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-300 mb-1.5">
+                البريد الإلكتروني للمالك
+              </label>
+              <input
+                type="email"
+                dir="ltr"
+                autoFocus
+                value={ownerEmailInput}
+                onChange={(e) => {
+                  setOwnerEmailInput(e.target.value);
+                  setOwnerEmailError(null);
+                }}
+                placeholder="fouda120691@gmail.com"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/[0.1] text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500 text-left"
+              />
+              {ownerEmailError && (
+                <p className="text-xs text-red-300 font-bold mt-1.5">{ownerEmailError}</p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="submit"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 text-white text-sm font-black transition cursor-pointer"
+              >
+                دخول لوحة الإدارة
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsOwnerPromptOpen(false)}
+                className="px-4 py-2.5 rounded-xl bg-[#1A1A20] hover:bg-[#23232B] text-stone-300 text-sm font-bold transition cursor-pointer"
+              >
+                إلغاء
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </header>
   );
 };

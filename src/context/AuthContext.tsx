@@ -37,6 +37,7 @@ import {
   FeatureAccessResult,
   isAdminEmail,
   isAdminUser,
+  isSuperAdminUser,
   getEffectiveTier,
   getDaysRemaining,
   canAccessFeature,
@@ -75,6 +76,7 @@ interface AuthContextType {
   error: string | null;
   authError: string | null;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   isSuspended: boolean;
   effectiveTier: SubscriptionTier;
   daysRemaining: number | null;
@@ -94,6 +96,7 @@ const AuthContext = createContext<AuthContextType>({
   error: null,
   authError: null,
   isAdmin: false,
+  isSuperAdmin: false,
   isSuspended: false,
   effectiveTier: 'free',
   daysRemaining: null,
@@ -138,6 +141,12 @@ function readAutostartMode(): 'none' | 'member' | 'pro' | 'vip' | 'admin' {
   if (typeof window === 'undefined') return 'none';
   const param = new URLSearchParams(window.location.search).get('autostart');
   if (isLocalhostPreview()) {
+    // Owner mode (set from the Header "دخول المالك" prompt in the offline APK)
+    // persists across app restarts via a local flag — it only unlocks the
+    // local dev-preview admin dashboard, never real Firestore data.
+    try {
+      if (localStorage.getItem('fekra_owner_mode') === '1') return 'admin';
+    } catch {}
     if (param === 'admin') return 'admin';
     if (param === 'pro') return 'pro';
     if (param === 'vip') return 'vip';
@@ -166,7 +175,13 @@ function normalizeLoadedProfile(
     workoutDays: typeof raw.workoutDays === 'number' ? raw.workoutDays : DEFAULT_PROFILE_DATA.workoutDays,
     location: raw.location || DEFAULT_PROFILE_DATA.location,
     budgetEGP: typeof raw.budgetEGP === 'number' ? raw.budgetEGP : DEFAULT_PROFILE_DATA.budgetEGP,
-    role: bootstrapAdmin ? 'admin' : raw.role === 'admin' ? 'admin' : 'member',
+    role: bootstrapAdmin
+      ? 'super_admin'
+      : raw.role === 'super_admin'
+      ? 'super_admin'
+      : raw.role === 'admin'
+      ? 'admin'
+      : 'member',
     accountStatus: raw.accountStatus === 'suspended' && !bootstrapAdmin ? 'suspended' : 'active',
     subscriptionTier: bootstrapAdmin
       ? 'vip'
@@ -279,7 +294,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               displayName: firebaseUser.displayName || 'بطل فورمة FORMA',
               photoURL: firebaseUser.photoURL || '',
               ...DEFAULT_PROFILE_DATA,
-              role: bootstrapAdmin ? 'admin' : 'member',
+              role: bootstrapAdmin ? 'super_admin' : 'member',
               accountStatus: 'active',
               subscriptionTier: bootstrapAdmin ? 'vip' : 'free',
               subscriptionStatus: 'active',
@@ -315,8 +330,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 lastLoginAt: nowIso,
                 updatedAt: nowIso,
               };
-              if (bootstrapAdmin && existingData.role !== 'admin') {
-                loginPatch.role = 'admin';
+              if (bootstrapAdmin && existingData.role !== 'super_admin') {
+                loginPatch.role = 'super_admin';
                 loginPatch.subscriptionTier = 'vip';
                 loginPatch.subscriptionStatus = 'active';
                 loginPatch.subscriptionPlanId = 'admin_unlimited';
@@ -337,7 +352,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               displayName: firebaseUser.displayName || 'بطل فورمة FORMA',
               photoURL: firebaseUser.photoURL || '',
               ...DEFAULT_PROFILE_DATA,
-              role: bootstrapAdmin ? 'admin' : 'member',
+              role: bootstrapAdmin ? 'super_admin' : 'member',
               accountStatus: 'active',
               subscriptionTier: bootstrapAdmin ? 'vip' : 'free',
               subscriptionStatus: 'active',
@@ -399,13 +414,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
-    try {
-      await signOut(auth);
+    // Real Firebase user: sign out as before.
+    if (user) {
+      try {
+        await signOut(auth);
+      } catch (err) {
+        console.error('Sign out error:', err);
+      }
       setUser(null);
       setProfile(null);
-    } catch (err) {
-      console.error('Sign out error:', err);
+      return;
     }
+
+    // Preview / offline mode with no Firebase user (e.g. offline APK with
+    // ?autostart=1 or ?autostart=admin): there is no account to sign out, so
+    // exit the local preview instead.
+    try {
+      localStorage.removeItem('fekra_owner_mode');
+    } catch {}
+
+    const isNative =
+      typeof window !== 'undefined' && Boolean((window as unknown as { Capacitor?: unknown }).Capacitor);
+
+    if (isNative) {
+      const confirmed = window.confirm('تسجيل الخروج سيغلق التطبيق. متابعة؟');
+      if (!confirmed) return;
+      try {
+        const { App } = await import('@capacitor/app');
+        await App.exitApp();
+      } catch (err) {
+        console.warn('Could not exit native app, reloading instead:', err);
+        window.location.href = window.location.pathname + window.location.hash;
+      }
+      return;
+    }
+
+    // Web preview: reload without the autostart param so the AuthGate shows.
+    window.location.href = window.location.pathname + window.location.hash;
   };
 
   const updateProfile = async (partial: Partial<UserFitnessProfile>) => {
@@ -424,7 +469,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       displayName: user.displayName || 'بطل فورمة FORMA',
       photoURL: user.photoURL || '',
       ...DEFAULT_PROFILE_DATA,
-      role: isAdminEmail(user.email) && user.emailVerified ? 'admin' : 'member',
+      role: isAdminEmail(user.email) && user.emailVerified ? 'super_admin' : 'member',
       accountStatus: 'active',
       subscriptionTier: isAdminEmail(user.email) && user.emailVerified ? 'vip' : 'free',
       subscriptionStatus: 'active',
@@ -462,6 +507,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isAdmin = useMemo(() => {
     if (isDevAdminPreview) return true;
     return isAdminUser(profile, user?.email, Boolean(user?.emailVerified));
+  }, [isDevAdminPreview, profile, user?.email, user?.emailVerified]);
+
+  const isSuperAdmin = useMemo(() => {
+    if (isDevAdminPreview) return true;
+    return isSuperAdminUser(profile, user?.email, Boolean(user?.emailVerified));
   }, [isDevAdminPreview, profile, user?.email, user?.emailVerified]);
 
   const isSuspended = useMemo(() => {
@@ -513,6 +563,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         error,
         authError: error,
         isAdmin,
+        isSuperAdmin,
         isSuspended,
         effectiveTier,
         daysRemaining,

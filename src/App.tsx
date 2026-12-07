@@ -334,6 +334,53 @@ export default function App() {
         </button>
       </div>
 
+      {/* Mobile-only compact AI action buttons (phones): same handlers as desktop */}
+      <div className="sm:hidden fixed bottom-5 left-4 z-30">
+        <button
+          type="button"
+          onClick={() => handleOpenCoach()}
+          aria-label="كوتش فورمة FORMA"
+          title={
+            effectiveTier === 'free'
+              ? 'كوتش فورمة FORMA متاح لمشتركي باقة Pro و VIP فقط'
+              : 'افتح كوتش فورمة FORMA'
+          }
+          className="relative w-13 h-13 rounded-full bg-gradient-to-r from-red-700 via-red-600 to-orange-500 hover:from-red-600 hover:via-orange-600 hover:to-amber-500 text-white shadow-[0_10px_28px_rgba(220,38,38,0.5)] border border-orange-400/35 active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center"
+        >
+          <Flame className="w-6 h-6 fill-white/90 text-white" />
+          {effectiveTier === 'free' && (
+            <span className="absolute -top-1.5 -right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/70 text-amber-200 border border-amber-300/40 text-[9px] font-black">
+              <Lock className="w-2.5 h-2.5" />
+              Pro
+            </span>
+          )}
+        </button>
+      </div>
+
+      <div className="sm:hidden fixed bottom-5 right-4 z-30">
+        <button
+          type="button"
+          onClick={handleOpenGeminiChat}
+          aria-label="روبوت Gemini المستقل"
+          title={
+            effectiveTier === 'free'
+              ? 'روبوت Gemini المستقل متاح لمشتركي باقة Pro و VIP فقط'
+              : 'افتح روبوت محادثة Gemini المستقل'
+          }
+          className="relative w-13 h-13 rounded-full bg-[#141418] hover:bg-[#1C1917] text-[#F8F7F4] shadow-[0_10px_28px_rgba(0,0,0,0.7)] border border-orange-500/40 hover:border-orange-400/70 active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center"
+        >
+          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center">
+            <Bot className="w-4 h-4 text-white" />
+          </div>
+          {effectiveTier === 'free' && (
+            <span className="absolute -top-1.5 -right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/70 text-orange-300 border border-orange-500/40 text-[9px] font-black">
+              <Lock className="w-2.5 h-2.5" />
+              Pro
+            </span>
+          )}
+        </button>
+      </div>
+
       {/* Footer */}
       <footer className="relative z-10 mt-auto border-t border-white/[0.07] bg-[#0B0B0E] py-8 px-4 text-xs text-stone-500">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-right">
