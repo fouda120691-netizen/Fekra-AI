@@ -5,14 +5,24 @@
 
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { ShieldCheck, Sparkles, Utensils, Dumbbell, Zap, Lock, ArrowLeft, Bot, Database } from 'lucide-react';
+import { ShieldCheck, Sparkles, Utensils, Dumbbell, Zap, Lock, ArrowLeft, Bot, Database, Eye, EyeOff, Mail, User, Phone } from 'lucide-react';
 import formaIcon from '../assets/images/forma-icon-shield.png';
 import formaLogoFull from '../assets/images/forma-logo-full.jpg';
 
 export const AuthGate: React.FC = () => {
-  const { signInWithGoogle, authError } = useAuth();
+  const { signInWithGoogle, signUpWithEmail, signInWithEmail, authError } = useAuth();
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+
+  // Email / password sign-in form
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [displayName, setDisplayName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [isEmailBusy, setIsEmailBusy] = useState(false);
 
   const handleSignIn = async () => {
     setIsSigningIn(true);
@@ -29,6 +39,51 @@ export const AuthGate: React.FC = () => {
     } finally {
       setIsSigningIn(false);
     }
+  };
+
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLocalError(null);
+    const cleanEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setLocalError('يرجى إدخال بريد إلكتروني صحيح.');
+      return;
+    }
+    if (mode === 'signup') {
+      if (!displayName.trim()) {
+        setLocalError('يرجى إدخال اسمك.');
+        return;
+      }
+      if (password.length < 6) {
+        setLocalError('كلمة المرور يجب أن تكون 6 أحرف على الأقل.');
+        return;
+      }
+      const cleanPhone = phone.trim().replace(/[\s-]/g, '');
+      if (cleanPhone && !/^01[0-9]{9}$/.test(cleanPhone)) {
+        setLocalError('رقم الهاتف غير صحيح. أدخل رقماً مصرياً يبدأ بـ 01 (11 رقماً).');
+        return;
+      }
+    } else if (!password) {
+      setLocalError('يرجى إدخال كلمة المرور.');
+      return;
+    }
+    setIsEmailBusy(true);
+    try {
+      if (mode === 'signup') {
+        await signUpWithEmail(cleanEmail, password, displayName.trim(), phone.trim(), rememberMe);
+      } else {
+        await signInWithEmail(cleanEmail, password, rememberMe);
+      }
+      // On success onAuthStateChanged opens the main app automatically.
+      // On failure the Arabic error is shown via authError.
+    } finally {
+      setIsEmailBusy(false);
+    }
+  };
+
+  const switchMode = (next: 'login' | 'signup') => {
+    setMode(next);
+    setLocalError(null);
   };
 
   return (
@@ -150,7 +205,7 @@ export const AuthGate: React.FC = () => {
               </div>
               <h3 className="text-2xl font-black text-[#F8F7F4]">تسجيل الدخول</h3>
               <p className="text-xs text-stone-400 leading-relaxed">
-                اضغط على الزر أدناه لتسجيل الدخول الفوري بحساب Google وفتح لوحة التحكم وحفظ خططك.
+                سجّل دخولك بحساب Google أو بالبريد الإلكتروني وكلمة المرور لفتح لوحة التحكم وحفظ خططك.
               </p>
             </div>
 
@@ -201,6 +256,144 @@ export const AuthGate: React.FC = () => {
                 </>
               )}
             </button>
+
+            {/* Divider */}
+            <div className="flex items-center gap-3 my-5">
+              <span className="flex-1 h-px bg-white/[0.08]" />
+              <span className="text-[11px] text-stone-500 font-bold">أو بالبريد الإلكتروني</span>
+              <span className="flex-1 h-px bg-white/[0.08]" />
+            </div>
+
+            {/* Login / Signup mode toggle */}
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0B0B0E] border border-white/[0.08] mb-4">
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className={`py-2.5 rounded-lg text-sm font-black transition cursor-pointer ${
+                  mode === 'login'
+                    ? 'bg-gradient-to-l from-[#FF4D00] to-orange-500 text-white shadow-[0_4px_16px_rgba(255,77,0,0.35)]'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                تسجيل دخول
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('signup')}
+                className={`py-2.5 rounded-lg text-sm font-black transition cursor-pointer ${
+                  mode === 'signup'
+                    ? 'bg-gradient-to-l from-[#FF4D00] to-orange-500 text-white shadow-[0_4px_16px_rgba(255,77,0,0.35)]'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                إنشاء حساب جديد
+              </button>
+            </div>
+
+            {/* Email / password form */}
+            <form onSubmit={handleEmailSubmit} className="space-y-3.5" noValidate>
+              {mode === 'signup' && (
+                <div>
+                  <label className="block text-xs font-bold text-stone-300 mb-1.5">الاسم</label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-stone-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder="مثال: أحمد فودة"
+                      autoComplete="name"
+                      className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-3 pr-10 pl-4 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500/60 transition"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-stone-300 mb-1.5">البريد الإلكتروني</label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-stone-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="email"
+                    dir="ltr"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="example@mail.com"
+                    autoComplete="email"
+                    className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-3 pr-10 pl-4 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500/60 transition text-left"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-300 mb-1.5">كلمة المرور</label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-stone-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    dir="ltr"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={mode === 'signup' ? '6 أحرف على الأقل' : 'كلمة المرور'}
+                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-3 pr-10 pl-11 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500/60 transition text-left"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 hover:text-orange-400 transition cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {mode === 'signup' && (
+                <div>
+                  <label className="block text-xs font-bold text-stone-300 mb-1.5">
+                    رقم الهاتف <span className="text-stone-500 font-medium">(اختياري)</span>
+                  </label>
+                  <div className="relative">
+                    <Phone className="w-4 h-4 text-stone-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="tel"
+                      dir="ltr"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="01xxxxxxxxx"
+                      autoComplete="tel"
+                      className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-3 pr-10 pl-4 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500/60 transition text-left"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <label className="flex items-center gap-2 text-xs text-stone-300 cursor-pointer select-none pt-0.5">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 accent-orange-500 cursor-pointer"
+                />
+                تذكرني على هذا الجهاز
+              </label>
+
+              <button
+                type="submit"
+                disabled={isEmailBusy}
+                className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-[#FF4D00] via-orange-500 to-amber-500 hover:from-orange-500 hover:via-orange-400 hover:to-amber-400 text-white font-black text-sm shadow-[0_10px_30px_rgba(255,77,0,0.4)] border border-orange-400/30 transition-all duration-200 transform hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
+              >
+                {isEmailBusy ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>{mode === 'signup' ? 'جاري إنشاء الحساب...' : 'جاري تسجيل الدخول...'}</span>
+                  </>
+                ) : (
+                  <span>{mode === 'signup' ? 'إنشاء الحساب' : 'تسجيل الدخول'}</span>
+                )}
+              </button>
+            </form>
 
             {/* Privacy and Terms note */}
             <div className="mt-6 pt-5 border-t border-white/[0.07] text-center space-y-1.5">

@@ -9,6 +9,12 @@ import {
   onAuthStateChanged,
   signInWithPopup,
   signOut,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  updateProfile as updateAuthProfile,
 } from 'firebase/auth';
 import {
   doc,
@@ -49,6 +55,7 @@ export interface UserFitnessProfile {
   email: string;
   displayName: string;
   photoURL?: string;
+  phone?: string;
   weightKg: number;
   heightCm: number;
   age: number;
@@ -83,6 +90,14 @@ interface AuthContextType {
   dailyAiUsage: number;
   isDevAdminPreview: boolean;
   signInWithGoogle: () => Promise<void>;
+  signUpWithEmail: (
+    email: string,
+    password: string,
+    displayName: string,
+    phone?: string,
+    remember?: boolean
+  ) => Promise<boolean>;
+  signInWithEmail: (email: string, password: string, remember?: boolean) => Promise<boolean>;
   logout: () => Promise<void>;
   updateProfile: (partial: Partial<UserFitnessProfile>) => Promise<void>;
   checkFeatureAccess: (feature: GatedFeature) => FeatureAccessResult;
@@ -103,6 +118,8 @@ const AuthContext = createContext<AuthContextType>({
   dailyAiUsage: 0,
   isDevAdminPreview: false,
   signInWithGoogle: async () => {},
+  signUpWithEmail: async () => false,
+  signInWithEmail: async () => false,
   logout: async () => {},
   updateProfile: async () => {},
   checkFeatureAccess: () => ({ allowed: true, effectiveTier: 'free' }),
@@ -166,6 +183,7 @@ function normalizeLoadedProfile(
     email,
     displayName: raw.displayName || firebaseUser.displayName || 'بطل فورمة FORMA',
     photoURL: raw.photoURL || firebaseUser.photoURL || '',
+    phone: typeof raw.phone === 'string' ? raw.phone : '',
     weightKg: typeof raw.weightKg === 'number' ? raw.weightKg : DEFAULT_PROFILE_DATA.weightKg,
     heightCm: typeof raw.heightCm === 'number' ? raw.heightCm : DEFAULT_PROFILE_DATA.heightCm,
     age: typeof raw.age === 'number' ? raw.age : DEFAULT_PROFILE_DATA.age,
@@ -293,6 +311,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               email,
               displayName: firebaseUser.displayName || 'بطل فورمة FORMA',
               photoURL: firebaseUser.photoURL || '',
+              phone: '',
               ...DEFAULT_PROFILE_DATA,
               role: bootstrapAdmin ? 'super_admin' : 'member',
               accountStatus: 'active',
@@ -351,6 +370,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               email,
               displayName: firebaseUser.displayName || 'بطل فورمة FORMA',
               photoURL: firebaseUser.photoURL || '',
+              phone: '',
               ...DEFAULT_PROFILE_DATA,
               role: bootstrapAdmin ? 'super_admin' : 'member',
               accountStatus: 'active',
@@ -410,6 +430,104 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         setError('حدث خطأ أثناء تسجيل الدخول. يرجى المحاولة مرة أخرى.');
       }
+    }
+  };
+
+  // Map Firebase email/password auth errors to short Arabic messages.
+  // Note: recent Firebase SDKs return `auth/invalid-credential` for both
+  // wrong-password and user-not-found, so both map to the same message.
+  const mapEmailAuthError = (err: any): string => {
+    switch (err?.code) {
+      case 'auth/invalid-email':
+        return 'البريد الإلكتروني غير صالح. تأكد من كتابته بشكل صحيح.';
+      case 'auth/user-not-found':
+      case 'auth/wrong-password':
+      case 'auth/invalid-credential':
+        return 'البريد الإلكتروني أو كلمة المرور غير صحيحة. حاول مرة أخرى.';
+      case 'auth/email-already-in-use':
+        return 'هذا البريد الإلكتروني مسجل بالفعل. سجّل دخولك بدلاً من إنشاء حساب جديد.';
+      case 'auth/weak-password':
+        return 'كلمة المرور ضعيفة. اختر كلمة مرور من 6 أحرف على الأقل.';
+      case 'auth/too-many-requests':
+        return 'محاولات كثيرة في وقت قصير. انتظر قليلاً ثم حاول مرة أخرى.';
+      case 'auth/network-request-failed':
+        return 'لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.';
+      case 'auth/operation-not-allowed':
+        return 'تسجيل الدخول بالبريد الإلكتروني غير مفعّل بعد. فعّله من لوحة تحكم Firebase.';
+      default:
+        return 'حدث خطأ أثناء تسجيل الدخول. يرجى المحاولة مرة أخرى.';
+    }
+  };
+
+  const signUpWithEmail = async (
+    email: string,
+    password: string,
+    displayName: string,
+    phone: string = '',
+    remember: boolean = true
+  ): Promise<boolean> => {
+    setError(null);
+    try {
+      await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      const cleanName = displayName.trim() || 'بطل فورمة FORMA';
+      const cleanPhone = phone.trim();
+      try {
+        await updateAuthProfile(cred.user, { displayName: cleanName });
+      } catch {
+        // Non-fatal: the display name is also stored in the Firestore profile below.
+      }
+      const nowIso = new Date().toISOString();
+      try {
+        await setDoc(
+          doc(db, 'users', cred.user.uid),
+          {
+            userId: cred.user.uid,
+            email: email.trim().toLowerCase(),
+            displayName: cleanName,
+            photoURL: '',
+            phone: cleanPhone,
+            ...DEFAULT_PROFILE_DATA,
+            role: 'member',
+            accountStatus: 'active',
+            subscriptionTier: 'free',
+            subscriptionStatus: 'active',
+            subscriptionPlanId: 'free',
+            subscriptionExpiresAt: null,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+            lastLoginAt: nowIso,
+          },
+          { merge: true }
+        );
+      } catch (writeErr) {
+        if (!isOfflineError(writeErr)) {
+          handleFirestoreError(writeErr, OperationType.CREATE, `users/${cred.user.uid}`);
+        }
+      }
+      // onAuthStateChanged picks up the new user and loads the profile.
+      return true;
+    } catch (err: any) {
+      console.error('Email Sign-Up Error:', err);
+      setError(mapEmailAuthError(err));
+      return false;
+    }
+  };
+
+  const signInWithEmail = async (
+    email: string,
+    password: string,
+    remember: boolean = true
+  ): Promise<boolean> => {
+    setError(null);
+    try {
+      await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+      return true;
+    } catch (err: any) {
+      console.error('Email Sign-In Error:', err);
+      setError(mapEmailAuthError(err));
+      return false;
     }
   };
 
@@ -570,6 +688,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         dailyAiUsage,
         isDevAdminPreview,
         signInWithGoogle,
+        signUpWithEmail,
+        signInWithEmail,
         logout,
         updateProfile,
         checkFeatureAccess,

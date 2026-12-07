@@ -109,6 +109,7 @@ export interface MemberRecordSummary extends SubscriptionProfileLike {
   userId: string;
   displayName: string;
   email: string;
+  phone?: string;
   goal?: string;
   weightKg?: number;
   createdAt?: string;
@@ -486,6 +487,7 @@ export function calculateAdminStats(
 const ALLOWED_MEMBER_PROFILE_FIELDS = new Set([
   'displayName',
   'photoURL',
+  'phone',
   'weightKg',
   'heightCm',
   'age',

@@ -24,6 +24,7 @@ import {
   Copy,
   LogOut,
   Megaphone,
+  Phone,
   Share2,
   Tag,
   UserMinus,
@@ -238,6 +239,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
               userId: d.id,
               displayName: data.displayName || 'عضو فورمة FORMA',
               email: data.email || '',
+              phone: data.phone || '',
               role: data.role || (isAdminEmail(data.email) ? 'super_admin' : 'member'),
               accountStatus: data.accountStatus || 'active',
               subscriptionTier: data.subscriptionTier || 'free',
@@ -1086,6 +1088,15 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                               {member.email}
                             </div>
 
+                            {member.phone && (
+                              <div className="text-xs text-stone-400 flex items-center gap-1.5">
+                                <Phone className="w-3 h-3 text-orange-400 shrink-0" />
+                                <span dir="ltr" className="font-mono">
+                                  {member.phone}
+                                </span>
+                              </div>
+                            )}
+
                             <div className="flex items-center gap-3 flex-wrap text-[11px] text-stone-500">
                               {member.weightKg && <span>الوزن: {member.weightKg} كجم</span>}
                               {member.goal && (
@@ -1407,6 +1418,14 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                           <div className="text-xs text-stone-400 font-mono truncate">
                             {member.email}
                           </div>
+                          {member.phone && (
+                            <div className="text-xs text-stone-400 flex items-center gap-1.5">
+                              <Phone className="w-3 h-3 text-orange-400 shrink-0" />
+                              <span dir="ltr" className="font-mono">
+                                {member.phone}
+                              </span>
+                            </div>
+                          )}
                         </div>
                         {member.role === 'admin' && !isProtected && (
                           <button
