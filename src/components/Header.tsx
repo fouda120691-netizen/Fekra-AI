@@ -97,12 +97,12 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Subtle Top Medical Disclaimer Bar */}
       <div className="bg-[#0E0E12] border-b border-white/[0.05] px-3 sm:px-6 py-1.5 text-[11px] text-stone-400">
         <div className="max-w-7xl mx-auto flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            <span className="font-bold text-orange-400">فورمة FORMA</span>
+          <div className="flex min-w-0 flex-1 items-center gap-2 flex-wrap">
+            <span className="font-bold text-orange-400 shrink-0">فورمة FORMA</span>
             <span className="text-stone-600 hidden md:inline">·</span>
             <span className="text-stone-400 hidden md:inline">منظم الدايت المصري وموجه التمارين الرياضية</span>
             {userName && (
-              <span className="text-stone-300 font-semibold">
+              <span className="text-stone-300 font-semibold truncate max-w-[130px] sm:max-w-none">
                 · مرحباً {userName}
               </span>
             )}
@@ -133,7 +133,7 @@ export const Header: React.FC<HeaderProps> = ({
                 title="افتح لوحة إدارة الأعضاء والاشتراكات والأمان"
               >
                 <Shield className="w-3 h-3 shrink-0" />
-                <span>لوحة الإدارة</span>
+                <span className="hidden sm:inline">لوحة الإدارة</span>
               </button>
             )}
           </div>
@@ -181,7 +181,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Actions & Chatbots */}
-          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-2.5">
             {/* Quick Profile Summary */}
             <button
               onClick={onOpenProfile}
@@ -363,7 +363,6 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
               <span className="hidden sm:inline">روبوت Gemini</span>
-              <span className="sm:hidden">Gemini</span>
               {effectiveTier === 'free' && (
                 <span className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-black/35 text-amber-200 border border-amber-300/35 text-[9px] font-black">
                   <Lock className="w-2.5 h-2.5" />
@@ -385,7 +384,6 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-200" />
               <span className="hidden sm:inline">كوتش فورمة FORMA</span>
-              <span className="sm:hidden">الكوتش</span>
               {effectiveTier === 'free' && (
                 <span className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-black/35 text-amber-200 border border-amber-300/35 text-[9px] font-black">
                   <Lock className="w-2.5 h-2.5" />
