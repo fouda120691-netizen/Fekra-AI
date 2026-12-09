@@ -181,7 +181,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Actions & Chatbots */}
-          <div className="flex min-w-0 items-center gap-1 sm:gap-2.5">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-2.5">
             {/* Quick Profile Summary */}
             <button
               onClick={onOpenProfile}

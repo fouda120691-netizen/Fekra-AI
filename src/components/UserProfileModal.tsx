@@ -4,12 +4,14 @@
  */
 
 import React, { useState } from 'react';
-import { X, Check, Activity, Target, MapPin, Calendar, DollarSign, Scale, Ruler, Moon, Bell, User } from 'lucide-react';
+import { X, Check, Activity, Target, MapPin, Calendar, DollarSign, Scale, Ruler, Moon, Bell, User, Trash2, ShieldAlert } from 'lucide-react';
 import { UserStats, Goal, ActivityLevel, Gender } from '../utils/fitness-calculator';
 import { BMICalculatorCard } from './BMICalculatorCard';
 import { SleepTracker } from './SleepTracker';
 import { NotificationSettingsSection } from './NotificationSettingsSection';
 import { useNotifications } from '../context/NotificationContext';
+import { useAuth } from '../context/AuthContext';
+import { ADMIN_EMAIL } from '../utils/subscription';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -44,6 +46,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [activeProfileTab, setActiveProfileTab] = useState<'profile' | 'sleep' | 'notifications'>('profile');
   const [justSaved, setJustSaved] = useState(false);
 
+  const { user, deleteAccount } = useAuth();
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+
+  const isOwnerAccount = (user?.email || '').trim().toLowerCase() === ADMIN_EMAIL;
+  const needsPasswordForDeletion = Boolean(
+    user?.providerData.some((provider) => provider.providerId === 'password')
+  );
+  const canConfirmDeletion =
+    deleteConfirmation.trim() === 'حذف' &&
+    (!needsPasswordForDeletion || deletePassword.length > 0) &&
+    !isDeletingAccount;
+
   // CRITICAL: Synchronize all local input states whenever modal opens or parent stats change
   React.useEffect(() => {
     if (isOpen) {
@@ -58,6 +76,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       setBudgetEGP(currentExtra.budgetEGP || 500);
       setLocalNotificationSettings(globalNotificationSettings);
       setJustSaved(false);
+      setIsDeleteDialogOpen(false);
+      setDeleteConfirmation('');
+      setDeletePassword('');
+      setDeleteError(null);
+      setIsDeletingAccount(false);
     }
   }, [isOpen, userStats, currentExtra, globalNotificationSettings]);
 
@@ -81,6 +104,34 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     setTimeout(() => {
       onClose();
     }, 400);
+  };
+
+  const closeDeleteDialog = () => {
+    if (isDeletingAccount) return;
+    setIsDeleteDialogOpen(false);
+    setDeleteConfirmation('');
+    setDeletePassword('');
+    setDeleteError(null);
+  };
+
+  const handleDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canConfirmDeletion) return;
+
+    setIsDeletingAccount(true);
+    setDeleteError(null);
+    const result = await deleteAccount(needsPasswordForDeletion ? deletePassword : undefined);
+
+    if (result.success) {
+      setDeletePassword('');
+      setDeleteConfirmation('');
+      setIsDeleteDialogOpen(false);
+      onClose();
+      return;
+    }
+
+    setDeleteError(result.error || 'حدث خطأ أثناء حذف الحساب. حاول مرة أخرى.');
+    setIsDeletingAccount(false);
   };
 
   return (
@@ -343,6 +394,41 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <span>{justSaved ? 'تم حفظ وتحديث كافة البيانات في التطبيق!' : 'حفظ البيانات وتحديث الخطط فورياً'}</span>
               </button>
             </div>
+
+            {/* Account deletion is only available for a real Firebase user;
+                offline preview modes intentionally do not show it. */}
+            {user && (
+              <section className="rounded-2xl border border-red-500/35 bg-red-950/15 p-4 space-y-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-red-600/15 border border-red-500/35 flex items-center justify-center shrink-0">
+                    <ShieldAlert className="w-4 h-4 text-red-300" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-black text-red-200">منطقة الخطر</h3>
+                    <p className="text-xs leading-relaxed text-stone-400">
+                      حذف الحساب نهائي ويشمل بياناتك الصحية وسجلاتك ومحادثاتك المرتبطة بالحساب.
+                    </p>
+                    {isOwnerAccount && (
+                      <p className="mt-1 text-xs font-bold text-amber-300">
+                        حساب المالك محمي ولا يمكن حذفه من داخل التطبيق.
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={isOwnerAccount}
+                  onClick={() => {
+                    setDeleteError(null);
+                    setIsDeleteDialogOpen(true);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-red-500/60 text-red-200 font-black text-sm transition enabled:hover:bg-red-600/20 enabled:cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>حذف الحساب</span>
+                </button>
+              </section>
+            )}
           </form>
         )}
 
@@ -370,6 +456,95 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <span>حفظ وضبط مواعيد التنبيهات</span>
               </button>
             </div>
+          </div>
+        )}
+
+        {isDeleteDialogOpen && user && !isOwnerAccount && (
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-account-title"
+          >
+            <form
+              onSubmit={handleDeleteAccount}
+              className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl border border-red-500/45 bg-[#111114] p-5 sm:p-6 shadow-[0_25px_70px_rgba(0,0,0,0.95)] space-y-4"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-red-600/20 border border-red-500/45 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-5 h-5 text-red-300" />
+                </div>
+                <div>
+                  <h3 id="delete-account-title" className="text-base font-black text-[#F8F7F4]">
+                    تأكيد حذف الحساب نهائياً
+                  </h3>
+                  <p className="mt-1 text-xs sm:text-sm leading-relaxed text-stone-400">
+                    سيتم حذف حساب الدخول وبيانات ملفك وسجلات الماء والنوم والتمرين ومحادثات المدرب المرتبطة به.
+                    لا يمكن التراجع عن هذا الإجراء أو استرجاع البيانات بعد الحذف.
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="delete-account-confirmation" className="block text-xs font-bold text-stone-300 mb-1.5">
+                  اكتب كلمة «حذف» للتأكيد
+                </label>
+                <input
+                  id="delete-account-confirmation"
+                  type="text"
+                  value={deleteConfirmation}
+                  onChange={(e) => setDeleteConfirmation(e.target.value)}
+                  autoComplete="off"
+                  className="w-full bg-[#0B0B0E] border border-white/10 focus:border-red-500 rounded-xl px-3 py-2.5 text-[#F8F7F4] text-sm outline-none transition"
+                  placeholder="حذف"
+                />
+              </div>
+
+              {needsPasswordForDeletion ? (
+                <div>
+                  <label htmlFor="delete-account-password" className="block text-xs font-bold text-stone-300 mb-1.5">
+                    كلمة المرور الحالية
+                  </label>
+                  <input
+                    id="delete-account-password"
+                    type="password"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    autoComplete="current-password"
+                    className="w-full bg-[#0B0B0E] border border-white/10 focus:border-red-500 rounded-xl px-3 py-2.5 text-[#F8F7F4] text-sm outline-none transition"
+                    placeholder="أدخل كلمة المرور"
+                  />
+                </div>
+              ) : (
+                <p className="rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2.5 text-xs leading-relaxed text-orange-200">
+                  عند التأكيد ستفتح نافذة Google لإعادة تأكيد هويتك قبل حذف الحساب.
+                </p>
+              )}
+
+              {deleteError && (
+                <div className="rounded-xl border border-red-500/45 bg-red-600/15 px-3 py-2.5 text-xs font-bold leading-relaxed text-red-200" role="alert">
+                  {deleteError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={closeDeleteDialog}
+                  disabled={isDeletingAccount}
+                  className="py-3 px-4 rounded-xl border border-white/10 bg-[#0B0B0E] text-stone-300 font-black text-sm transition hover:text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  disabled={!canConfirmDeletion}
+                  className="py-3 px-4 rounded-xl border border-red-400/50 bg-red-700 text-white font-black text-sm transition enabled:hover:bg-red-600 disabled:opacity-45 disabled:cursor-not-allowed enabled:cursor-pointer"
+                >
+                  {isDeletingAccount ? 'جاري حذف الحساب...' : 'حذف الحساب نهائياً'}
+                </button>
+              </div>
+            </form>
           </div>
         )}
       </div>

@@ -175,10 +175,15 @@ export default function App() {
   const isLocalHost =
     typeof window !== 'undefined' &&
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+  let accountDeletedThisSession = false;
+  try {
+    accountDeletedThisSession = sessionStorage.getItem('forma_account_deleted') === '1';
+  } catch {}
   const isAutostart =
-    autostartParam === '1' ||
-    isDevAdminPreview ||
-    (isLocalHost && (autostartParam === 'pro' || autostartParam === 'vip'));
+    !accountDeletedThisSession &&
+    (autostartParam === '1' ||
+      isDevAdminPreview ||
+      (isLocalHost && (autostartParam === 'pro' || autostartParam === 'vip')));
 
   // 1. Loading State
   if (loading && !isAutostart) {

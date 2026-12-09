@@ -306,7 +306,7 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isValidId(userId) && isAdmin() && request.auth.uid != userId;
+      allow delete: if isValidId(userId) && (isOwner(userId) || (isAdmin() && request.auth.uid != userId));
 
       // SUBCOLLECTION: /users/{userId}/waterLogs/{dateStr}
       match /waterLogs/{dateStr} {

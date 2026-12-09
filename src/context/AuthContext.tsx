@@ -15,14 +15,22 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
   updateProfile as updateAuthProfile,
+  deleteUser,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
 } from 'firebase/auth';
 import {
+  collection,
+  deleteDoc,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   updateDoc,
   onSnapshot,
   getDocFromServer,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   auth,
@@ -76,6 +84,11 @@ export interface UserFitnessProfile {
   lastLoginAt?: string;
 }
 
+export interface DeleteAccountResult {
+  success: boolean;
+  error?: string;
+}
+
 interface AuthContextType {
   user: User | null;
   profile: UserFitnessProfile | null;
@@ -98,6 +111,7 @@ interface AuthContextType {
     remember?: boolean
   ) => Promise<boolean>;
   signInWithEmail: (email: string, password: string, remember?: boolean) => Promise<boolean>;
+  deleteAccount: (password?: string) => Promise<DeleteAccountResult>;
   logout: () => Promise<void>;
   updateProfile: (partial: Partial<UserFitnessProfile>) => Promise<void>;
   checkFeatureAccess: (feature: GatedFeature) => FeatureAccessResult;
@@ -120,6 +134,7 @@ const AuthContext = createContext<AuthContextType>({
   signInWithGoogle: async () => {},
   signUpWithEmail: async () => false,
   signInWithEmail: async () => false,
+  deleteAccount: async () => ({ success: false, error: 'حذف الحساب غير متاح حالياً.' }),
   logout: async () => {},
   updateProfile: async () => {},
   checkFeatureAccess: () => ({ allowed: true, effectiveTier: 'free' }),
@@ -284,6 +299,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setError(null);
 
       if (firebaseUser) {
+        try {
+          sessionStorage.removeItem('forma_account_deleted');
+        } catch {}
+
         const uid = firebaseUser.uid;
         const email = (firebaseUser.email || '').toLowerCase();
         const bootstrapAdmin = Boolean(firebaseUser.emailVerified && isAdminEmail(email));
@@ -531,6 +550,139 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+
+  const mapDeleteAccountError = (err: any): string => {
+    switch (err?.code) {
+      case 'auth/wrong-password':
+      case 'auth/invalid-credential':
+      case 'auth/user-mismatch':
+        return 'كلمة المرور غير صحيحة أو لا تخص هذا الحساب. حاول مرة أخرى.';
+      case 'auth/requires-recent-login':
+      case 'auth/user-token-expired':
+        return 'انتهت صلاحية جلسة الدخول. سجّل خروجك ثم ادخل مرة أخرى قبل حذف الحساب.';
+      case 'auth/popup-closed-by-user':
+      case 'auth/cancelled-popup-request':
+        return 'لم تكتمل إعادة تأكيد الهوية عبر Google، لذلك لم يتم حذف الحساب.';
+      case 'auth/popup-blocked':
+        return 'يرجى السماح بالنوافذ المنبثقة لإعادة تأكيد الهوية عبر Google.';
+      case 'auth/too-many-requests':
+        return 'محاولات كثيرة في وقت قصير. انتظر قليلاً ثم حاول مرة أخرى.';
+      case 'auth/network-request-failed':
+      case 'unavailable':
+        return 'لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.';
+      case 'permission-denied':
+        return 'تعذر حذف بيانات الحساب بسبب صلاحيات قاعدة البيانات. لم يتم حذف حساب الدخول؛ حاول لاحقاً أو تواصل مع إدارة التطبيق.';
+      default:
+        return 'حدث خطأ أثناء حذف الحساب. لم نتمكن من إتمام العملية، حاول مرة أخرى.';
+    }
+  };
+
+  const deleteAccount = async (password?: string): Promise<DeleteAccountResult> => {
+    const currentUser = auth.currentUser ?? user;
+
+    // Offline preview / owner-preview modes have no real Firebase account.
+    if (!currentUser) {
+      return {
+        success: false,
+        error: 'حذف الحساب متاح فقط بعد تسجيل الدخول بحساب حقيقي.',
+      };
+    }
+
+    const email = (currentUser.email || '').trim().toLowerCase();
+    if (email === ADMIN_EMAIL) {
+      return {
+        success: false,
+        error: 'حساب المالك محمي ولا يمكن حذفه من داخل التطبيق.',
+      };
+    }
+
+    const providerIds = currentUser.providerData.map((provider) => provider.providerId);
+    const hasPasswordProvider = providerIds.includes('password');
+    const hasGoogleProvider = providerIds.includes('google.com');
+
+    try {
+      // Firebase treats account deletion as a sensitive operation, so always
+      // refresh the user's credentials immediately before deleting anything.
+      if (hasPasswordProvider) {
+        if (!email) {
+          return { success: false, error: 'لا يوجد بريد إلكتروني مرتبط بهذا الحساب لإعادة تأكيد الهوية.' };
+        }
+        if (!password) {
+          return { success: false, error: 'أدخل كلمة المرور الحالية لتأكيد حذف الحساب.' };
+        }
+        const credential = EmailAuthProvider.credential(email, password);
+        await reauthenticateWithCredential(currentUser, credential);
+      } else if (hasGoogleProvider) {
+        await reauthenticateWithPopup(currentUser, googleProvider);
+      } else {
+        return {
+          success: false,
+          error: 'طريقة تسجيل الدخول الحالية غير مدعومة لحذف الحساب من داخل التطبيق.',
+        };
+      }
+
+      // Delete every known user-owned subcollection before the profile doc.
+      // Firestore does not cascade deletes from a parent document.
+      const userSubcollections = [
+        'waterLogs',
+        'sleepLogs',
+        'dailyLogs',
+        'workoutLogs',
+        'geminiChat',
+      ];
+
+      for (const subcollection of userSubcollections) {
+        const snapshot = await getDocs(collection(db, 'users', currentUser.uid, subcollection));
+        const refs = snapshot.docs.map((item) => item.ref);
+        // Firestore batches are limited to 500 writes; stay safely below it.
+        for (let index = 0; index < refs.length; index += 450) {
+          const batch = writeBatch(db);
+          refs.slice(index, index + 450).forEach((ref) => batch.delete(ref));
+          await batch.commit();
+        }
+      }
+
+      await deleteDoc(doc(db, 'users', currentUser.uid));
+      await deleteUser(currentUser);
+
+      // The signed-in user's on-device app data is no longer needed. Existing
+      // keys are not renamed or migrated; they are only removed after the
+      // remote account deletion has succeeded.
+      try {
+        const localKeys: string[] = [];
+        for (let index = 0; index < localStorage.length; index += 1) {
+          const key = localStorage.key(index);
+          if (key?.startsWith('fekra_')) localKeys.push(key);
+        }
+        localKeys.forEach((key) => localStorage.removeItem(key));
+      } catch {}
+
+      setDailyAiUsage(0);
+      setProfile(null);
+      setUser(null);
+      setError(null);
+
+      try {
+        await signOut(auth);
+      } catch {
+        // deleteUser already ends the Firebase session.
+      }
+
+      // If a real account was being used from an autostart/preview URL, keep
+      // this browser/app session on the sign-in screen after deletion. The
+      // flag is session-only and is cleared when a real user signs in, so
+      // ordinary offline preview behaviour remains unchanged on next launch.
+      try {
+        sessionStorage.setItem('forma_account_deleted', '1');
+      } catch {}
+
+      return { success: true };
+    } catch (err: any) {
+      console.error('Delete Account Error:', err);
+      return { success: false, error: mapDeleteAccountError(err) };
+    }
+  };
+
   const logout = async () => {
     // Real Firebase user: sign out as before.
     if (user) {
@@ -690,6 +842,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInWithGoogle,
         signUpWithEmail,
         signInWithEmail,
+        deleteAccount,
         logout,
         updateProfile,
         checkFeatureAccess,
