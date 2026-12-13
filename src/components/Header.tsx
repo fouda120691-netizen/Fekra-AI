@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ShieldAlert,
   User,
@@ -17,9 +18,12 @@ import {
   Crown,
   Shield,
   Lock,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { UserStats, formatGoalLabel } from '../utils/fitness-calculator';
 import { SubscriptionTier, formatTierLabelAr, ADMIN_EMAIL, normalizeEmail } from '../utils/subscription';
+import { hasOwnerPassword, setOwnerPassword, verifyOwnerPassword } from '../utils/owner-access';
 import { useNotifications } from '../context/NotificationContext';
 import formaIcon from '../assets/images/forma-icon-shield.png';
 
@@ -59,18 +63,64 @@ export const Header: React.FC<HeaderProps> = ({
   const { history, clearHistory, markAllAsRead, unreadCount, settings } = useNotifications();
   const [isOwnerPromptOpen, setIsOwnerPromptOpen] = useState(false);
   const [ownerEmailInput, setOwnerEmailInput] = useState('');
-  const [ownerEmailError, setOwnerEmailError] = useState<string | null>(null);
+  const [ownerPasswordInput, setOwnerPasswordInput] = useState('');
+  const [ownerConfirmInput, setOwnerConfirmInput] = useState('');
+  const [showOwnerPassword, setShowOwnerPassword] = useState(false);
+  const [ownerNeedsSetup, setOwnerNeedsSetup] = useState(false);
+  const [ownerBusy, setOwnerBusy] = useState(false);
+  const [ownerError, setOwnerError] = useState<string | null>(null);
 
-  const handleOwnerSubmit = (e: React.FormEvent) => {
+  const openOwnerPrompt = () => {
+    setOwnerEmailInput('');
+    setOwnerPasswordInput('');
+    setOwnerConfirmInput('');
+    setShowOwnerPassword(false);
+    setOwnerError(null);
+    setOwnerBusy(false);
+    setOwnerNeedsSetup(!hasOwnerPassword());
+    setIsOwnerPromptOpen(true);
+  };
+
+  const enterOwnerDashboard = () => {
+    try {
+      localStorage.setItem('fekra_owner_mode', '1');
+    } catch {}
+    setIsOwnerPromptOpen(false);
+    window.location.href = `${window.location.pathname}?autostart=admin${window.location.hash}`;
+  };
+
+  const handleOwnerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (normalizeEmail(ownerEmailInput) === ADMIN_EMAIL) {
-      try {
-        localStorage.setItem('fekra_owner_mode', '1');
-      } catch {}
-      setIsOwnerPromptOpen(false);
-      window.location.href = `${window.location.pathname}?autostart=admin${window.location.hash}`;
-    } else {
-      setOwnerEmailError('هذا البريد ليس بريد المالك');
+    if (ownerBusy) return;
+    if (normalizeEmail(ownerEmailInput) !== ADMIN_EMAIL) {
+      setOwnerError('بيانات الدخول غير صحيحة');
+      return;
+    }
+    setOwnerBusy(true);
+    try {
+      if (ownerNeedsSetup) {
+        if (ownerPasswordInput.length < 8) {
+          setOwnerError('كلمة المرور لازم تكون 8 أحرف على الأقل');
+          return;
+        }
+        if (ownerPasswordInput !== ownerConfirmInput) {
+          setOwnerError('كلمتا المرور غير متطابقتين');
+          return;
+        }
+        await setOwnerPassword(ownerPasswordInput);
+        enterOwnerDashboard();
+      } else {
+        const ok = await verifyOwnerPassword(ownerPasswordInput);
+        if (!ok) {
+          setOwnerError('بيانات الدخول غير صحيحة');
+          return;
+        }
+        enterOwnerDashboard();
+      }
+    } catch {
+      setOwnerError('تعذر التحقق على هذا الجهاز، حاول مرة أخرى');
+    } finally {
+      setOwnerBusy(false);
     }
   };
 
@@ -145,7 +195,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Main Header Bar */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-3.5">
+      <div className="relative max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-3.5">
         <div className="flex items-center justify-between gap-1.5 sm:gap-4 flex-nowrap">
           {/* Brand Logo */}
           <div className="flex items-center gap-2.5 shrink-0">
@@ -204,11 +254,7 @@ export const Header: React.FC<HeaderProps> = ({
             {!isAdmin && (
               <button
                 type="button"
-                onClick={() => {
-                  setOwnerEmailInput('');
-                  setOwnerEmailError(null);
-                  setIsOwnerPromptOpen(true);
-                }}
+                onClick={openOwnerPrompt}
                 className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-xl bg-[#141418] hover:bg-[#1C1917] border border-white/[0.08] hover:border-orange-500/40 transition text-orange-300 hover:text-orange-200 font-bold text-xs sm:text-sm shrink-0 cursor-pointer"
                 title="دخول المالك — فتح لوحة الإدارة المحلية"
                 aria-label="دخول المالك"
@@ -219,7 +265,7 @@ export const Header: React.FC<HeaderProps> = ({
             )}
 
             {/* Notification Center Bell Trigger & Dropdown */}
-            <div className="relative" ref={notifRef}>
+            <div ref={notifRef}>
               <button
                 onClick={() => {
                   setIsNotifDropdownOpen(!isNotifDropdownOpen);
@@ -245,7 +291,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               {/* Notification Center Dropdown */}
               {isNotifDropdownOpen && (
-                <div className="absolute left-0 sm:right-0 sm:left-auto top-full mt-2 w-80 sm:w-96 rounded-2xl bg-[#111114] border border-white/[0.1] shadow-[0_24px_60px_rgba(0,0,0,0.85)] z-50 overflow-hidden animate-fadeIn text-xs">
+                <div className="absolute inset-x-3 top-full mt-2 sm:inset-x-auto sm:end-6 sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#111114] border border-white/[0.1] shadow-[0_24px_60px_rgba(0,0,0,0.85)] z-50 overflow-hidden animate-fadeIn text-xs">
                   {/* Dropdown Header */}
                   <div className="p-3.5 bg-[#0B0B0E] border-b border-white/[0.07] flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -437,15 +483,19 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
       </div>
 
-      {/* Owner email prompt (local preview admin access) */}
-      {isOwnerPromptOpen && (
-        <div
-          className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="دخول المالك"
-          onClick={() => setIsOwnerPromptOpen(false)}
-        >
+      {/* Owner email + password prompt (local preview admin access).
+          Portalled to <body>: the sticky header's backdrop-filter would
+          otherwise become the containing block for position:fixed and push
+          the dialog off-screen on phones. */}
+      {isOwnerPromptOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-label="دخول المالك"
+            onClick={() => setIsOwnerPromptOpen(false)}
+          >
           <form
             onSubmit={handleOwnerSubmit}
             onClick={(e) => e.stopPropagation()}
@@ -458,7 +508,9 @@ export const Header: React.FC<HeaderProps> = ({
               <div>
                 <h3 className="text-sm font-black">دخول المالك</h3>
                 <p className="text-[11px] text-stone-400">
-                  أدخل بريد المالك لفتح لوحة الإدارة المحلية (بيانات تجريبية على الجهاز)
+                  {ownerNeedsSetup
+                    ? 'أول مرة على هذا الجهاز: أدخل بريد المالك وأنشئ كلمة مرور للإدارة'
+                    : 'أدخل بريد المالك وكلمة مرور الإدارة لفتح لوحة الإدارة المحلية'}
                 </p>
               </div>
             </div>
@@ -471,25 +523,88 @@ export const Header: React.FC<HeaderProps> = ({
                 type="email"
                 dir="ltr"
                 autoFocus
+                autoComplete="off"
                 value={ownerEmailInput}
                 onChange={(e) => {
                   setOwnerEmailInput(e.target.value);
-                  setOwnerEmailError(null);
+                  setOwnerError(null);
                 }}
-                placeholder="fouda120691@gmail.com"
+                placeholder="example@email.com"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/[0.1] text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500 text-left"
               />
-              {ownerEmailError && (
-                <p className="text-xs text-red-300 font-bold mt-1.5">{ownerEmailError}</p>
-              )}
             </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-300 mb-1.5">
+                {ownerNeedsSetup ? 'أنشئ كلمة مرور الإدارة' : 'كلمة مرور الإدارة'}
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-stone-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type={showOwnerPassword ? 'text' : 'password'}
+                  dir="ltr"
+                  autoComplete={ownerNeedsSetup ? 'new-password' : 'current-password'}
+                  value={ownerPasswordInput}
+                  onChange={(e) => {
+                    setOwnerPasswordInput(e.target.value);
+                    setOwnerError(null);
+                  }}
+                  placeholder={ownerNeedsSetup ? '8 أحرف على الأقل' : 'كلمة المرور'}
+                  className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-2.5 pr-10 pl-11 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500 transition text-left"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowOwnerPassword((v) => !v)}
+                  aria-label={showOwnerPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 hover:text-orange-400 transition cursor-pointer"
+                >
+                  {showOwnerPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {ownerNeedsSetup && (
+              <div>
+                <label className="block text-xs font-bold text-stone-300 mb-1.5">
+                  تأكيد كلمة المرور
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-stone-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type={showOwnerPassword ? 'text' : 'password'}
+                    dir="ltr"
+                    autoComplete="new-password"
+                    value={ownerConfirmInput}
+                    onChange={(e) => {
+                      setOwnerConfirmInput(e.target.value);
+                      setOwnerError(null);
+                    }}
+                    placeholder="أعد كتابة كلمة المرور"
+                    className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-2.5 pr-10 pl-4 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500 transition text-left"
+                  />
+                </div>
+                <p className="text-[11px] text-stone-500 mt-1.5 leading-relaxed">
+                  كلمة المرور تُحفظ مشفّرة على هذا الجهاز فقط، وهتحتاجها كل مرة تفتح لوحة
+                  الإدارة من هنا.
+                </p>
+              </div>
+            )}
+
+            {ownerError && (
+              <p className="text-xs text-red-300 font-bold">{ownerError}</p>
+            )}
 
             <div className="flex items-center gap-2">
               <button
                 type="submit"
-                className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 text-white text-sm font-black transition cursor-pointer"
+                disabled={ownerBusy}
+                className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 disabled:opacity-60 text-white text-sm font-black transition cursor-pointer"
               >
-                دخول لوحة الإدارة
+                {ownerBusy
+                  ? 'جاري التحقق...'
+                  : ownerNeedsSetup
+                    ? 'إنشاء كلمة المرور والدخول'
+                    : 'دخول لوحة الإدارة'}
               </button>
               <button
                 type="button"
@@ -500,8 +615,9 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </div>
           </form>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </header>
   );
 };

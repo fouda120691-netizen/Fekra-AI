@@ -30,6 +30,9 @@ import {
   UserMinus,
   UserPlus,
   Wallet,
+  Lock,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import {
   collection,
@@ -57,6 +60,7 @@ import {
   formatBillingCycleAr,
 } from '../utils/subscription';
 import { formatGoalLabel, Goal } from '../utils/fitness-calculator';
+import { hasOwnerPassword, setOwnerPassword, verifyOwnerPassword } from '../utils/owner-access';
 
 interface AdminLogRecord {
   logId: string;
@@ -172,7 +176,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 }) => {
   const { user, isAdmin, isSuperAdmin, isDevAdminPreview } = useAuth();
 
-  type AdminTab = 'members' | 'requests' | 'logs' | 'admins' | 'plans' | 'invite';
+  type AdminTab = 'members' | 'requests' | 'logs' | 'admins' | 'plans' | 'invite' | 'security';
   const [activeTab, setActiveTab] = useState<AdminTab>('members');
   const [members, setMembers] = useState<MemberRecordSummary[]>([]);
   const [requests, setRequests] = useState<SubscriptionRequestRecord[]>([]);
@@ -186,6 +190,45 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const [plansDraft, setPlansDraft] = useState<AppPlansSettings>(DEFAULT_APP_PLANS_SETTINGS);
   const [plansSaving, setPlansSaving] = useState(false);
   const [inviteCopied, setInviteCopied] = useState(false);
+  const [currentOwnerPass, setCurrentOwnerPass] = useState('');
+  const [newOwnerPass, setNewOwnerPass] = useState('');
+  const [confirmOwnerPass, setConfirmOwnerPass] = useState('');
+  const [showOwnerPass, setShowOwnerPass] = useState(false);
+  const [ownerPassBusy, setOwnerPassBusy] = useState(false);
+  const [ownerPassFeedback, setOwnerPassFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const handleChangeOwnerPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (ownerPassBusy) return;
+    setOwnerPassBusy(true);
+    setOwnerPassFeedback(null);
+    try {
+      if (hasOwnerPassword()) {
+        const ok = await verifyOwnerPassword(currentOwnerPass);
+        if (!ok) {
+          setOwnerPassFeedback({ type: 'err', text: 'كلمة المرور الحالية غير صحيحة' });
+          return;
+        }
+      }
+      if (newOwnerPass.length < 8) {
+        setOwnerPassFeedback({ type: 'err', text: 'كلمة المرور الجديدة لازم تكون 8 أحرف على الأقل' });
+        return;
+      }
+      if (newOwnerPass !== confirmOwnerPass) {
+        setOwnerPassFeedback({ type: 'err', text: 'كلمتا المرور الجديدتان غير متطابقتين' });
+        return;
+      }
+      await setOwnerPassword(newOwnerPass);
+      setCurrentOwnerPass('');
+      setNewOwnerPass('');
+      setConfirmOwnerPass('');
+      setOwnerPassFeedback({ type: 'ok', text: 'تم تغيير كلمة مرور الإدارة بنجاح على هذا الجهاز' });
+    } catch {
+      setOwnerPassFeedback({ type: 'err', text: 'تعذر تغيير كلمة المرور على هذا الجهاز، حاول مرة أخرى' });
+    } finally {
+      setOwnerPassBusy(false);
+    }
+  };
 
   const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.fouda.forma';
   const APK_DOWNLOAD_URL = 'https://github.com/fouda120691-netizen/Fekra-AI/actions/runs/47500033059';
@@ -985,6 +1028,19 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
               <Megaphone className="w-4 h-4 shrink-0" />
               <span>دعوة مستخدمين</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('security')}
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer whitespace-nowrap ${
+                activeTab === 'security'
+                  ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow'
+                  : 'text-stone-400 hover:text-white'
+              }`}
+            >
+              <Lock className="w-4 h-4 shrink-0" />
+              <span>الأمان</span>
+            </button>
           </div>
 
           {/* TAB 1: MEMBERS MANAGEMENT */}
@@ -1581,6 +1637,98 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                 </div>
               </div>
             </div>
+          )}
+
+          {/* TAB 7: SECURITY — local admin password */}
+          {activeTab === 'security' && (
+            <form onSubmit={handleChangeOwnerPassword} className="space-y-4 max-w-md">
+              <div className="p-3.5 rounded-xl bg-[#111115] border border-white/[0.06] text-xs text-stone-400 leading-relaxed">
+                كلمة مرور الإدارة دي خاصة بدخول المالك المحلي على هذا الجهاز، وتُحفظ مشفّرة
+                على الجهاز فقط. تغييرها هنا يلغي القديمة فوراً.
+              </div>
+
+              {hasOwnerPassword() && (
+                <div>
+                  <label className="block text-xs font-bold text-stone-300 mb-1.5">
+                    كلمة المرور الحالية
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-stone-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={showOwnerPass ? 'text' : 'password'}
+                      dir="ltr"
+                      autoComplete="current-password"
+                      value={currentOwnerPass}
+                      onChange={(e) => setCurrentOwnerPass(e.target.value)}
+                      placeholder="كلمة المرور الحالية"
+                      className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-2.5 pr-10 pl-11 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500 transition text-left"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowOwnerPass((v) => !v)}
+                      aria-label={showOwnerPass ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 hover:text-orange-400 transition cursor-pointer"
+                    >
+                      {showOwnerPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-stone-300 mb-1.5">
+                  كلمة المرور الجديدة
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-stone-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type={showOwnerPass ? 'text' : 'password'}
+                    dir="ltr"
+                    autoComplete="new-password"
+                    value={newOwnerPass}
+                    onChange={(e) => setNewOwnerPass(e.target.value)}
+                    placeholder="8 أحرف على الأقل"
+                    className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-2.5 pr-10 pl-4 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500 transition text-left"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-300 mb-1.5">
+                  تأكيد كلمة المرور الجديدة
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-stone-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type={showOwnerPass ? 'text' : 'password'}
+                    dir="ltr"
+                    autoComplete="new-password"
+                    value={confirmOwnerPass}
+                    onChange={(e) => setConfirmOwnerPass(e.target.value)}
+                    placeholder="أعد كتابة كلمة المرور الجديدة"
+                    className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-2.5 pr-10 pl-4 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500 transition text-left"
+                  />
+                </div>
+              </div>
+
+              {ownerPassFeedback && (
+                <p
+                  className={`text-xs font-bold ${
+                    ownerPassFeedback.type === 'ok' ? 'text-emerald-300' : 'text-red-300'
+                  }`}
+                >
+                  {ownerPassFeedback.text}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={ownerPassBusy}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 disabled:opacity-60 text-white text-xs sm:text-sm font-black transition cursor-pointer"
+              >
+                {ownerPassBusy ? 'جاري الحفظ...' : 'تغيير كلمة مرور الإدارة'}
+              </button>
+            </form>
           )}
         </div>
       </div>
