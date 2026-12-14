@@ -1,4 +1,5 @@
 // Restore exercise photos from base64 text files (pushed via text-only connector).
+// Runs as part of `npm run build` so CI and local builds both get the JPGs.
 // No-op when the real JPGs already exist or no .b64 files are present.
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
