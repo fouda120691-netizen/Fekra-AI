@@ -96,7 +96,7 @@ export const AuthGate: React.FC = () => {
       <header className="relative z-10 border-b border-white/[0.07] bg-[#0B0B0E]/85 backdrop-blur-md px-4 py-4">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-[#0B0B0E] p-0.5 overflow-hidden shadow-[0_6px_24px_rgba(255,77,0,0.45)] border border-orange-500/35 shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-[#0B0B0E] p-0.5 overflow-hidden forma-logo-glow border border-orange-500/35 shrink-0">
               <img
                 src={formaIcon}
                 alt="شعار فورمة FORMA"
@@ -130,7 +130,7 @@ export const AuthGate: React.FC = () => {
 
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#F8F7F4] leading-[1.2] [text-wrap:balance]">
             ارتقِ بأدائك البدني مع <br />
-            <span className="bg-gradient-to-l from-[#FF4D00] via-orange-400 to-[#C7CDD6] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-l from-[#A3E635] via-[#D4FF3F] to-[#65A30D] forma-name-glow bg-clip-text text-transparent">
               كوتش فورمة FORMA الذكي
             </span>
           </h1>
@@ -187,7 +187,7 @@ export const AuthGate: React.FC = () => {
         <div className="w-full max-w-md shrink-0">
           <div className="bg-[#111114] border border-white/[0.09] p-7 sm:p-8 rounded-3xl shadow-[0_24px_64px_rgba(0,0,0,0.85)] relative overflow-hidden">
             {/* Top Subtle Orange-Steel Accent Line */}
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#FF4D00] via-orange-500 to-[#C7CDD6]" />
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#65A30D] via-[#A3E635] to-[#D4FF3F]" />
 
             <div className="flex justify-center mb-5 pt-2">
               <img
@@ -221,7 +221,7 @@ export const AuthGate: React.FC = () => {
             <button
               onClick={handleSignIn}
               disabled={isSigningIn}
-              className="w-full flex items-center justify-center gap-3 py-4 px-5 rounded-2xl bg-gradient-to-r from-[#FF4D00] via-orange-500 to-amber-500 hover:from-orange-500 hover:via-orange-400 hover:to-amber-400 text-white font-black text-sm shadow-[0_10px_30px_rgba(255,77,0,0.4)] hover:shadow-[0_14px_38px_rgba(249,115,22,0.5)] border border-orange-400/30 transition-all duration-200 transform hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
+              className="w-full flex items-center justify-center gap-3 py-4 px-5 rounded-2xl bg-gradient-to-r from-[#A3E635] via-orange-500 to-amber-500 hover:from-orange-500 hover:via-orange-400 hover:to-amber-400 text-white font-black text-sm shadow-[0_10px_30px_rgba(163,230,53,0.4)] hover:shadow-[0_14px_38px_rgba(163,230,53,0.5)] border border-orange-400/30 transition-all duration-200 transform hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
             >
               {isSigningIn ? (
                 <div className="flex items-center gap-2">
@@ -271,7 +271,7 @@ export const AuthGate: React.FC = () => {
                 onClick={() => switchMode('login')}
                 className={`py-2.5 rounded-lg text-sm font-black transition cursor-pointer ${
                   mode === 'login'
-                    ? 'bg-gradient-to-l from-[#FF4D00] to-orange-500 text-white shadow-[0_4px_16px_rgba(255,77,0,0.35)]'
+                    ? 'bg-gradient-to-l from-[#A3E635] to-orange-500 text-white shadow-[0_4px_16px_rgba(163,230,53,0.35)]'
                     : 'text-stone-400 hover:text-stone-200'
                 }`}
               >
@@ -282,7 +282,7 @@ export const AuthGate: React.FC = () => {
                 onClick={() => switchMode('signup')}
                 className={`py-2.5 rounded-lg text-sm font-black transition cursor-pointer ${
                   mode === 'signup'
-                    ? 'bg-gradient-to-l from-[#FF4D00] to-orange-500 text-white shadow-[0_4px_16px_rgba(255,77,0,0.35)]'
+                    ? 'bg-gradient-to-l from-[#A3E635] to-orange-500 text-white shadow-[0_4px_16px_rgba(163,230,53,0.35)]'
                     : 'text-stone-400 hover:text-stone-200'
                 }`}
               >
@@ -382,7 +382,7 @@ export const AuthGate: React.FC = () => {
               <button
                 type="submit"
                 disabled={isEmailBusy}
-                className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-[#FF4D00] via-orange-500 to-amber-500 hover:from-orange-500 hover:via-orange-400 hover:to-amber-400 text-white font-black text-sm shadow-[0_10px_30px_rgba(255,77,0,0.4)] border border-orange-400/30 transition-all duration-200 transform hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-[#A3E635] via-orange-500 to-amber-500 hover:from-orange-500 hover:via-orange-400 hover:to-amber-400 text-white font-black text-sm shadow-[0_10px_30px_rgba(163,230,53,0.4)] border border-orange-400/30 transition-all duration-200 transform hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
               >
                 {isEmailBusy ? (
                   <>

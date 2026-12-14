@@ -202,7 +202,7 @@ export const VaultCommandsHub: React.FC<VaultCommandsHubProps> = ({
               onClick={() => setSelectedCategory(cat)}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap border cursor-pointer ${
                 selectedCategory === cat
-                  ? 'bg-gradient-to-r from-red-600 via-red-500 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_18px_rgba(220,38,38,0.3)] font-black'
+                  ? 'bg-gradient-to-r from-red-600 via-red-500 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_18px_rgba(101,163,13,0.3)] font-black'
                   : 'bg-[#16161B] text-stone-400 border-white/10 hover:text-[#F8F7F4] hover:border-orange-500/40'
               }`}
             >
@@ -288,7 +288,7 @@ export const VaultCommandsHub: React.FC<VaultCommandsHubProps> = ({
                 <button
                   type="button"
                   onClick={() => onRunCommand(cmd, filledPrompt)}
-                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-xs shadow-[0_8px_20px_rgba(220,38,38,0.35)] border border-orange-400/30 transition transform active:scale-98 cursor-pointer"
+                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-xs shadow-[0_8px_20px_rgba(101,163,13,0.35)] border border-orange-400/30 transition transform active:scale-98 cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5 fill-white" />
                   <span>تشغيل فوري في فورمة FORMA</span>

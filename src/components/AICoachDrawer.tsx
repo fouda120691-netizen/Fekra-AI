@@ -397,7 +397,7 @@ export const AICoachDrawer: React.FC<AICoachDrawerProps> = ({
         {/* Drawer Header */}
         <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-[#161214] via-[#111114] to-[#1A1311] border-b border-white/[0.08]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 via-red-500 to-orange-500 flex items-center justify-center text-white shadow-[0_6px_18px_rgba(220,38,38,0.4)] border border-orange-400/30">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 via-red-500 to-orange-500 flex items-center justify-center text-white shadow-[0_6px_18px_rgba(101,163,13,0.4)] border border-orange-400/30">
               <Flame className="w-5 h-5 fill-white" />
             </div>
 
@@ -557,7 +557,7 @@ export const AICoachDrawer: React.FC<AICoachDrawerProps> = ({
                   className={`max-w-[88%] rounded-2xl p-4 sm:p-5 text-xs sm:text-sm leading-relaxed shadow-md ${
                     isBot
                       ? 'bg-[#141418] text-[#F8F7F4] border border-white/[0.08]'
-                      : 'bg-gradient-to-r from-red-600 via-red-500 to-orange-500 text-white font-medium border border-orange-400/30 shadow-[0_8px_24px_rgba(220,38,38,0.28)]'
+                      : 'bg-gradient-to-r from-red-600 via-red-500 to-orange-500 text-white font-medium border border-orange-400/30 shadow-[0_8px_24px_rgba(101,163,13,0.28)]'
                   }`}
                 >
                   {/* Domain Classification Badge */}
@@ -678,7 +678,7 @@ export const AICoachDrawer: React.FC<AICoachDrawerProps> = ({
               type="submit"
               disabled={isLoading || !inputMessage.trim()}
               aria-label="إرسال السؤال"
-              className="p-3 rounded-2xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black transition disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_8px_24px_rgba(220,38,38,0.35)] border border-orange-400/30 cursor-pointer"
+              className="p-3 rounded-2xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black transition disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_8px_24px_rgba(101,163,13,0.35)] border border-orange-400/30 cursor-pointer"
             >
               <Send className="w-4 h-4" />
             </button>

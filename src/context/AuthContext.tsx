@@ -41,6 +41,7 @@ import {
   isOfflineError,
 } from '../lib/firebase';
 import { Goal, ActivityLevel, Gender } from '../utils/fitness-calculator';
+import { IS_PLAY_BUILD } from '../lib/distribution';
 import {
   ADMIN_EMAIL,
   UserRole,
@@ -170,6 +171,8 @@ function isLocalhostPreview(): boolean {
 }
 
 function readAutostartMode(): 'none' | 'member' | 'pro' | 'vip' | 'admin' {
+  // Google Play build: always the real sign-in gate, never preview mode.
+  if (IS_PLAY_BUILD) return 'none';
   if (typeof window === 'undefined') return 'none';
   const param = new URLSearchParams(window.location.search).get('autostart');
   if (isLocalhostPreview()) {

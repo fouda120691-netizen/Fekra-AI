@@ -59,7 +59,7 @@ export const WEEKLY_CHALLENGES: ChallengeDef[] = [
     category: 'strength',
     accentGradient: 'from-red-600 via-orange-500 to-amber-500',
     borderColor: 'border-orange-500/35',
-    glowColor: 'rgba(239, 68, 68, 0.25)',
+    glowColor: 'rgba(163,230,53, 0.25)',
   },
   {
     id: 'iron-plank-25',
@@ -76,7 +76,7 @@ export const WEEKLY_CHALLENGES: ChallengeDef[] = [
     category: 'core',
     accentGradient: 'from-orange-600 via-red-500 to-amber-500',
     borderColor: 'border-red-500/35',
-    glowColor: 'rgba(249, 115, 22, 0.25)',
+    glowColor: 'rgba(163,230,53, 0.25)',
   },
   {
     id: 'heavy-sets-20',
@@ -93,7 +93,7 @@ export const WEEKLY_CHALLENGES: ChallengeDef[] = [
     category: 'strength',
     accentGradient: 'from-red-700 via-red-500 to-orange-500',
     borderColor: 'border-red-500/40',
-    glowColor: 'rgba(220, 38, 38, 0.3)',
+    glowColor: 'rgba(101,163,13, 0.3)',
   },
   {
     id: 'cardio-burn-120',
@@ -110,7 +110,7 @@ export const WEEKLY_CHALLENGES: ChallengeDef[] = [
     category: 'endurance',
     accentGradient: 'from-orange-500 via-amber-500 to-red-600',
     borderColor: 'border-orange-500/35',
-    glowColor: 'rgba(234, 88, 12, 0.28)',
+    glowColor: 'rgba(132,204,22, 0.28)',
   },
   {
     id: 'core-crusher-500',
@@ -127,7 +127,7 @@ export const WEEKLY_CHALLENGES: ChallengeDef[] = [
     category: 'core',
     accentGradient: 'from-amber-500 via-orange-500 to-red-600',
     borderColor: 'border-amber-500/35',
-    glowColor: 'rgba(245, 158, 11, 0.28)',
+    glowColor: 'rgba(190,242,100, 0.28)',
   },
   {
     id: 'consistency-4-days',
@@ -144,7 +144,7 @@ export const WEEKLY_CHALLENGES: ChallengeDef[] = [
     category: 'habit',
     accentGradient: 'from-red-600 via-orange-600 to-amber-500',
     borderColor: 'border-red-500/35',
-    glowColor: 'rgba(220, 38, 38, 0.28)',
+    glowColor: 'rgba(101,163,13, 0.28)',
   },
 ];
 
@@ -445,7 +445,7 @@ export const WeeklyChallenge: React.FC<WeeklyChallengeProps> = ({
                 <button
                   key={inc}
                   onClick={() => handleAddProgress(inc)}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 text-xs font-black text-white shadow-[0_4px_16px_rgba(220,38,38,0.3)] transition transform active:scale-95 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 text-xs font-black text-white shadow-[0_4px_16px_rgba(101,163,13,0.3)] transition transform active:scale-95 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>
@@ -467,7 +467,7 @@ export const WeeklyChallenge: React.FC<WeeklyChallengeProps> = ({
             {isCompleted && (
               <button
                 onClick={() => setShowCelebrationModal(true)}
-                className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white font-black text-xs flex items-center gap-1.5 shadow-[0_6px_20px_rgba(249,115,22,0.35)] transition transform active:scale-95 cursor-pointer"
+                className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white font-black text-xs flex items-center gap-1.5 shadow-[0_6px_20px_rgba(163,230,53,0.35)] transition transform active:scale-95 cursor-pointer"
               >
                 <Award className="w-4 h-4" />
                 <span>عرض شهادة الإنجاز والوسام 📜</span>
@@ -503,7 +503,7 @@ export const WeeklyChallenge: React.FC<WeeklyChallengeProps> = ({
                   onClick={() => setSelectedChallengeId(challenge.id)}
                   className={`text-right cursor-pointer p-4 rounded-2xl border transition-all duration-200 relative flex flex-col justify-between ${
                     isSelected
-                      ? 'bg-[#141112] border-orange-500/60 shadow-[0_6px_22px_rgba(249,115,22,0.16)] ring-1 ring-orange-500/35'
+                      ? 'bg-[#141112] border-orange-500/60 shadow-[0_6px_22px_rgba(163,230,53,0.16)] ring-1 ring-orange-500/35'
                       : 'bg-[#111114] border-white/[0.08] hover:border-orange-500/35 hover:bg-[#151519]'
                   }`}
                 >
@@ -625,7 +625,7 @@ export const WeeklyChallenge: React.FC<WeeklyChallengeProps> = ({
       {/* Virtual Reward & Digital Achievement Certificate Modal */}
       {showCelebrationModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-          <div className="relative w-full max-w-lg bg-[#111114] border border-orange-500/45 rounded-3xl shadow-[0_30px_90px_rgba(239,68,68,0.22)] p-6 sm:p-8 text-center space-y-5 overflow-hidden">
+          <div className="relative w-full max-w-lg bg-[#111114] border border-orange-500/45 rounded-3xl shadow-[0_30px_90px_rgba(163,230,53,0.22)] p-6 sm:p-8 text-center space-y-5 overflow-hidden">
             {/* Background Glow */}
             <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-64 h-64 bg-orange-500/15 rounded-full blur-3xl pointer-events-none" />
 
@@ -639,7 +639,7 @@ export const WeeklyChallenge: React.FC<WeeklyChallengeProps> = ({
 
             {/* Huge Animated Trophy */}
             <div className="relative inline-block animate-bounce-short">
-              <div className="w-24 h-24 rounded-3xl bg-gradient-to-tr from-red-600 via-orange-500 to-amber-400 flex items-center justify-center text-5xl shadow-[0_0_45px_rgba(249,115,22,0.45)] mx-auto">
+              <div className="w-24 h-24 rounded-3xl bg-gradient-to-tr from-red-600 via-orange-500 to-amber-400 flex items-center justify-center text-5xl shadow-[0_0_45px_rgba(163,230,53,0.45)] mx-auto">
                 {activeChallenge.badgeIcon}
               </div>
               <span className="absolute -bottom-2 -right-2 p-1.5 rounded-full bg-amber-400 text-[#08080A] shadow-md">
@@ -689,7 +689,7 @@ export const WeeklyChallenge: React.FC<WeeklyChallengeProps> = ({
             <div className="pt-2">
               <button
                 onClick={() => setShowCelebrationModal(false)}
-                className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-sm shadow-[0_8px_24px_rgba(220,38,38,0.35)] transition transform active:scale-95 cursor-pointer"
+                className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-sm shadow-[0_8px_24px_rgba(101,163,13,0.35)] transition transform active:scale-95 cursor-pointer"
               >
                 استلام المكافأة وإغلاق
               </button>

@@ -816,7 +816,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         {/* Sticky Top Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 sm:px-7 py-4 bg-[#09090D]/95 backdrop-blur-xl border-b border-white/[0.08]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-700 via-red-600 to-orange-500 flex items-center justify-center shadow-[0_6px_24px_rgba(220,38,38,0.45)] border border-orange-400/35">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-700 via-red-600 to-orange-500 flex items-center justify-center shadow-[0_6px_24px_rgba(101,163,13,0.45)] border border-orange-400/35">
               <Shield className="w-5 h-5 text-white" />
             </div>
             <div>

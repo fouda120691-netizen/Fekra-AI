@@ -28,6 +28,7 @@ import {
   onSnapshot,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, isOfflineError } from '../lib/firebase';
+import { IS_PLAY_BUILD } from '../lib/distribution';
 import { useAuth } from '../context/AuthContext';
 import {
   SUBSCRIPTION_PLANS,
@@ -75,7 +76,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
   // Subscribe to admin-managed plan prices (falls back to built-in prices when offline/missing)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || IS_PLAY_BUILD) return;
     const plansRef = doc(db, 'appSettings', 'plans');
     const unsub = onSnapshot(
       plansRef,
@@ -95,7 +96,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
   // Subscribe to user's own subscription requests (strictly filtered by userId per Firestore Pillar 8)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || IS_PLAY_BUILD) return;
 
     if (!user) {
       // Demo preview fallback when running ?autostart=1 without live Firebase user
@@ -219,6 +220,75 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     }
   };
 
+  // Google Play build: consumption-only. Show the current plan status and
+  // nothing purchasable — no prices, payment details, or external purchase
+  // direction (Play payments policy). Admin-activated plans still apply.
+  if (IS_PLAY_BUILD) {
+    return (
+      <div
+        className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        aria-label="حالة اشتراكك في فورمة"
+      >
+        <div className="relative w-full max-w-md rounded-3xl bg-[#0D0D11] border border-orange-500/25 shadow-[0_30px_90px_rgba(0,0,0,0.9)] text-[#F8F7F4] p-6 space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 via-orange-500 to-amber-500 flex items-center justify-center border border-orange-300/30">
+                <Crown className="w-5 h-5 text-white" />
+              </div>
+              <h2 className="text-lg font-black tracking-tight">اشتراكك في فورمة FORMA</h2>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="إغلاق"
+              className="p-2 rounded-xl bg-[#16161B] hover:bg-red-950/60 text-stone-400 hover:text-white border border-white/[0.08] transition cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {highlightedFeatureMessage && (
+            <div className="flex items-start gap-3 p-4 rounded-2xl bg-orange-950/40 border border-orange-500/40">
+              <Lock className="w-5 h-5 text-orange-400 shrink-0 mt-0.5" />
+              <div className="text-xs sm:text-sm text-orange-100 leading-relaxed">
+                <span className="font-black text-orange-300 block mb-0.5">ميزة مخصصة للمشتركين</span>
+                {highlightedFeatureMessage}
+              </div>
+            </div>
+          )}
+
+          <div className="p-4 rounded-2xl bg-[#121216] border border-white/[0.08] space-y-2">
+            <div className="flex items-center gap-3">
+              <ShieldCheck className="w-5 h-5 text-orange-400" />
+              <div>
+                <div className="text-[11px] text-stone-400">باقتك الحالية</div>
+                <div className="text-base font-black">{formatTierLabelAr(effectiveTier)}</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <Clock className="w-5 h-5 text-red-400" />
+              <div className="text-sm font-bold">
+                {isAdmin
+                  ? 'مفعّلة دائماً (حساب الإدارة)'
+                  : effectiveTier === 'free'
+                  ? 'حساب مجاني نشط'
+                  : daysRemaining !== null
+                  ? `متبقي ${daysRemaining} يوم على انتهاء الباقة`
+                  : 'باقة مفعّلة على حسابك'}
+              </div>
+            </div>
+          </div>
+
+          <p className="text-xs text-stone-400 leading-relaxed">
+            لو باقتك مفعّلة على حسابك هتلاقي مزاياها شغالة هنا تلقائياً بعد تسجيل الدخول بنفس الحساب.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const plans: SubscriptionTier[] = ['free', 'pro', 'vip'];
 
   return (
@@ -232,7 +302,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
         {/* Sticky Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 sm:px-7 py-4 bg-[#0A0A0E]/95 backdrop-blur-xl border-b border-white/[0.08]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 via-orange-500 to-amber-500 flex items-center justify-center shadow-[0_6px_24px_rgba(234,88,12,0.45)] border border-orange-300/30">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 via-orange-500 to-amber-500 flex items-center justify-center shadow-[0_6px_24px_rgba(132,204,22,0.45)] border border-orange-300/30">
               <Crown className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -367,7 +437,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                   key={tierId}
                   className={`relative flex flex-col justify-between rounded-2xl p-5 border transition-all ${
                     plan.highlighted
-                      ? 'bg-gradient-to-b from-[#1A1212] via-[#131114] to-[#101014] border-orange-500/50 shadow-[0_12px_40px_rgba(234,88,12,0.18)]'
+                      ? 'bg-gradient-to-b from-[#1A1212] via-[#131114] to-[#101014] border-orange-500/50 shadow-[0_12px_40px_rgba(132,204,22,0.18)]'
                       : tierId === 'vip'
                       ? 'bg-gradient-to-b from-[#1B130F] via-[#131114] to-[#101014] border-red-500/40'
                       : 'bg-[#111115] border-white/[0.08]'
@@ -427,8 +497,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                       onClick={() => handleSelectPlan(tierId)}
                       className={`w-full py-2.5 px-4 rounded-xl font-black text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-2 ${
                         tierId === 'pro'
-                          ? 'bg-gradient-to-r from-red-600 via-orange-600 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white shadow-[0_6px_20px_rgba(234,88,12,0.35)]'
-                          : 'bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-orange-600 text-white border border-red-400/30 shadow-[0_6px_20px_rgba(220,38,38,0.35)]'
+                          ? 'bg-gradient-to-r from-red-600 via-orange-600 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white shadow-[0_6px_20px_rgba(132,204,22,0.35)]'
+                          : 'bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-orange-600 text-white border border-red-400/30 shadow-[0_6px_20px_rgba(101,163,13,0.35)]'
                       }`}
                     >
                       <Sparkles className="w-4 h-4" />
@@ -590,7 +660,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 disabled:opacity-60 text-white text-xs sm:text-sm font-black shadow-[0_6px_22px_rgba(220,38,38,0.4)] transition cursor-pointer"
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 disabled:opacity-60 text-white text-xs sm:text-sm font-black shadow-[0_6px_22px_rgba(101,163,13,0.4)] transition cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                   <span>{submitting ? 'جاري الإرسال...' : 'إرسال طلب التفعيل للمراجعة'}</span>

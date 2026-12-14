@@ -87,7 +87,7 @@ export const CartoonExerciseIllustration: React.FC<Props> = ({
         role="img"
         aria-label={alt || 'تمرين رياضي'}
       >
-        <Dumbbell className="w-1/3 h-1/3 drop-shadow-[0_0_12px_rgba(249,115,22,0.45)]" />
+        <Dumbbell className="w-1/3 h-1/3 drop-shadow-[0_0_12px_rgba(163,230,53,0.45)]" />
       </div>
     );
   }

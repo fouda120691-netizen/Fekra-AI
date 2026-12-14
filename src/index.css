@@ -5,13 +5,13 @@
     --luxury-obsidian: #08080A;
     --luxury-surface: #111114;
     --luxury-surface-elevated: #18181D;
-    /* FORMA brand accents: fiery orange primary + brushed-steel silver secondary */
-    --brand-primary: #FF4D00;
+    /* FORMA brand accents: neon lime-green primary (green identity, both themes) */
+    --brand-primary: #A3E635;
     --brand-steel: #C7CDD6;
-    --luxury-ember: #F97316;
+    --luxury-ember: #A3E635;
     --luxury-text: #F8F7F4;
     /* Backwards-compatible aliases (old names now point at the FORMA palette) */
-    --luxury-crimson: #FF4D00;
+    --luxury-crimson: #84CC16;
     --luxury-gold: #C7CDD6;
   }
 
@@ -38,7 +38,7 @@
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #EA580C;
+    background: #84CC16;
   }
 }
 
@@ -76,4 +76,328 @@
 
 .animate-bounce-short {
   animation: bounceShort 0.9s ease-in-out 2;
+}
+
+/* ==========================================================================
+   FORMA theme prototype — light (day) / dark (night)
+   Inspired by green fitness & diet reference UIs: pale-green/white surfaces
+   with dark-green text by day; true black with glowing lime-green by night.
+   Palette anchors: #030303 black, #DDEFB5 pale green, #F3F3F5 off-white,
+   FORMA lime #D4FF3F as the accent family.
+   Mechanism: Tailwind v4 utilities resolve through --color-* variables, so
+   remapping the orange/red/stone scales re-skins every existing component;
+   the hardcoded dark hex surfaces are remapped per-theme below.
+   ========================================================================== */
+
+:root {
+  --forma-bg: #030303;
+  --forma-surface: #0d100a;
+  --forma-card: #12160e;
+  --forma-card-2: #171d11;
+  --forma-text: #f4f8ec;
+  --forma-muted: #a8b89a;
+  --forma-accent: #d4ff3f;
+  --forma-accent-strong: #84cc16;
+  --forma-accent-deep: #4d7c0f;
+  --forma-pale: #ddefb5;
+  --forma-border: rgba(212, 255, 63, 0.16);
+  --brand-primary: #a3e635;
+}
+
+/* ---------- DARK (night): black + lime-green ---------- */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-orange-100: #ecfccb;
+  --color-orange-200: #d9f99d;
+  --color-orange-300: #bef264;
+  --color-orange-400: #a3e635;
+  --color-orange-500: #84cc16;
+  --color-orange-600: #65a30d;
+  --color-orange-700: #4d7c0f;
+  --color-orange-800: #3f6212;
+  --color-orange-900: #365314;
+  --color-orange-950: #1a2e05;
+  --color-red-100: #ecfccb;
+  --color-red-200: #d9f99d;
+  --color-red-300: #bef264;
+  --color-red-400: #d4ff3f;
+  --color-red-500: #84cc16;
+  --color-red-600: #65a30d;
+  --color-red-700: #4d7c0f;
+  --color-red-800: #3f6212;
+  --color-red-900: #365314;
+  --color-red-950: #16240a;
+  --color-amber-100: #f7fee7;
+  --color-amber-200: #ecfccb;
+  --color-amber-300: #d9f99d;
+  --color-amber-400: #d4ff3f;
+  --color-amber-500: #a3e635;
+  --color-amber-600: #84cc16;
+  --color-amber-700: #65a30d;
+  --color-amber-800: #3f6212;
+  --color-amber-900: #365314;
+  --color-amber-950: #1a2e05;
+  --color-yellow-100: #f7fee7;
+  --color-yellow-200: #ecfccb;
+  --color-yellow-300: #d9f99d;
+  --color-yellow-400: #d4ff3f;
+  --color-yellow-500: #a3e635;
+  --color-yellow-600: #84cc16;
+  --color-yellow-700: #65a30d;
+  --color-yellow-800: #3f6212;
+  --color-yellow-900: #365314;
+  --color-yellow-950: #1a2e05;
+  --color-emerald-200: #d9f99d;
+  --color-emerald-300: #bef264;
+  --color-emerald-400: #a3e635;
+  --color-emerald-500: #84cc16;
+  --color-emerald-600: #65a30d;
+  --color-emerald-950: #14240a;
+  --color-sky-300: #a7f3d0;
+  --color-sky-400: #6ee7b7;
+  --color-sky-500: #34d399;
+  --color-rose-300: #d9f99d;
+  --color-rose-400: #bef264;
+  --color-rose-500: #3f6212;
+  --color-stone-100: #f4f8ec;
+  --color-stone-200: #e7efe0;
+  --color-stone-300: #cbd5c0;
+  --color-stone-400: #9aa88f;
+  --color-stone-500: #7c8a70;
+  --color-stone-600: #5c6b52;
+  --color-stone-700: #3e4a36;
+  --color-stone-800: #232b1e;
+  --color-stone-900: #141a10;
+  --luxury-obsidian: #030303;
+  --luxury-surface: #0d100a;
+  --luxury-surface-elevated: #171d11;
+  --luxury-text: #f4f8ec;
+  --luxury-ember: #a3e635;
+  --luxury-crimson: #84cc16;
+  --brand-primary: #a3e635;
+}
+:root[data-theme='dark'] body {
+  background-color: #030303;
+  color: #f4f8ec;
+}
+/* Evolve hardcoded near-black surfaces to black-green; orange brand hex to lime */
+:root[data-theme='dark'] [class*='bg-[#0'] { background-color: #070907; }
+:root[data-theme='dark'] [class*='bg-[#1'] { background-color: #10140c; }
+:root[data-theme='dark'] [class*='bg-[#2'] { background-color: #1a2113; }
+:root[data-theme='dark'] [class*='bg-[#FF4D00]'] { background-color: #84cc16; }
+:root[data-theme='dark'] [class*='text-[#FF4D00]'] { color: #d4ff3f; }
+:root[data-theme='dark'] [class*='border-[#FF4D00]'] { border-color: rgba(163, 230, 53, 0.45); }
+:root[data-theme='dark'] [class*='from-[#FF4D00]'] { --tw-gradient-from: #65a30d; }
+:root[data-theme='dark'] [class*='to-[#FF4D00]'] { --tw-gradient-to: #a3e635; }
+:root[data-theme='dark'] [class*='from-[#1'] { --tw-gradient-from: #141a0e; }
+:root[data-theme='dark'] [class*='via-[#1'] { --tw-gradient-via: #0d1109; }
+:root[data-theme='dark'] [class*='to-[#0'] { --tw-gradient-to: #050705; }
+:root[data-theme='dark'] [class*='to-[#1'] { --tw-gradient-to: #10140c; }
+:root[data-theme='dark'] ::-webkit-scrollbar-track { background: #070907; }
+:root[data-theme='dark'] ::-webkit-scrollbar-thumb { background: #2c3a1e; }
+:root[data-theme='dark'] ::-webkit-scrollbar-thumb:hover { background: #84cc16; }
+
+/* ---------- LIGHT (day): off-white / pale green + dark-green text ---------- */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --forma-bg: #f3f7ec;
+  --forma-surface: #ffffff;
+  --forma-card: #ffffff;
+  --forma-card-2: #eef6df;
+  --forma-text: #16240a;
+  --forma-muted: #55703c;
+  --forma-accent: #65a30d;
+  --forma-accent-strong: #4d7c0f;
+  --forma-border: rgba(77, 124, 15, 0.18);
+  --color-orange-100: #ecfccb;
+  --color-orange-200: #d9f99d;
+  --color-orange-300: #4d7c0f;
+  --color-orange-400: #4d7c0f;
+  --color-orange-500: #65a30d;
+  --color-orange-600: #4d7c0f;
+  --color-orange-700: #3f6212;
+  --color-orange-800: #365314;
+  --color-orange-900: #2c4710;
+  --color-orange-950: #ecfccb;
+  --color-red-100: #ecfccb;
+  --color-red-200: #d9f99d;
+  --color-red-300: #4d7c0f;
+  --color-red-400: #4d7c0f;
+  --color-red-500: #65a30d;
+  --color-red-600: #4d7c0f;
+  --color-red-700: #3f6212;
+  --color-red-800: #365314;
+  --color-red-900: #2c4710;
+  --color-red-950: #f0f7e0;
+  --color-amber-100: #ecfccb;
+  --color-amber-200: #d9f99d;
+  --color-amber-300: #4d7c0f;
+  --color-amber-400: #4d7c0f;
+  --color-amber-500: #65a30d;
+  --color-amber-600: #4d7c0f;
+  --color-amber-700: #3f6212;
+  --color-amber-800: #365314;
+  --color-amber-900: #2c4710;
+  --color-amber-950: #f0f7e0;
+  --color-yellow-100: #ecfccb;
+  --color-yellow-200: #d9f99d;
+  --color-yellow-300: #4d7c0f;
+  --color-yellow-400: #4d7c0f;
+  --color-yellow-500: #65a30d;
+  --color-yellow-600: #4d7c0f;
+  --color-yellow-700: #3f6212;
+  --color-yellow-800: #365314;
+  --color-yellow-900: #2c4710;
+  --color-yellow-950: #f0f7e0;
+  --color-emerald-200: #d9f99d;
+  --color-emerald-300: #4d7c0f;
+  --color-emerald-400: #65a30d;
+  --color-emerald-500: #65a30d;
+  --color-emerald-600: #4d7c0f;
+  --color-emerald-950: #eef6df;
+  --color-sky-300: #3f6212;
+  --color-sky-400: #65a30d;
+  --color-sky-500: #84cc16;
+  --color-rose-300: #365314;
+  --color-rose-400: #4d7c0f;
+  --color-rose-500: #3f6212;
+  --color-stone-100: #16240a;
+  --color-stone-200: #243614;
+  --color-stone-300: #38501e;
+  --color-stone-400: #55703c;
+  --color-stone-500: #6d8a52;
+  --color-stone-600: #87a36b;
+  --color-stone-700: #b9cfa0;
+  --color-stone-800: #ddefb5;
+  --color-stone-900: #eef6df;
+  --luxury-obsidian: #f3f7ec;
+  --luxury-surface: #ffffff;
+  --luxury-surface-elevated: #eef6df;
+  --luxury-text: #16240a;
+  --luxury-ember: #65a30d;
+  --luxury-crimson: #65a30d;
+  --brand-primary: #65a30d;
+  --brand-steel: #55703c;
+}
+:root[data-theme='light'] body {
+  background-color: #f3f7ec;
+  color: #16240a;
+}
+/* Hardcoded dark surfaces -> bright day surfaces (depth preserved) */
+:root[data-theme='light'] [class*='bg-[#0'] { background-color: #f6faef; }
+:root[data-theme='light'] [class*='bg-[#1'] { background-color: #ffffff; }
+:root[data-theme='light'] [class*='bg-[#2'] { background-color: #eef6df; }
+:root[data-theme='light'] [class*='bg-[#FF4D00]'] { background-color: #65a30d; }
+:root[data-theme='light'] [class*='text-[#F8F7F4]'] { color: #16240a; }
+:root[data-theme='light'] [class*='text-[#D4FF3F]'] { color: #4d7c0f; }
+:root[data-theme='light'] [class*='text-[#FF4D00]'] { color: #4d7c0f; }
+:root[data-theme='light'] [class*='border-[#FF4D00]'] { border-color: rgba(101, 163, 13, 0.45); }
+:root[data-theme='light'] [class*='border-[#D4FF3F]'] { border-color: rgba(101, 163, 13, 0.45); }
+:root[data-theme='light'] [class*='bg-[#D4FF3F]'] { background-color: #ddefb5; }
+:root[data-theme='light'] [class*='from-[#FF4D00]'] { --tw-gradient-from: #65a30d; }
+:root[data-theme='light'] [class*='to-[#FF4D00]'] { --tw-gradient-to: #84cc16; }
+:root[data-theme='light'] [class*='from-[#1'] { --tw-gradient-from: #ffffff; }
+:root[data-theme='light'] [class*='from-[#0'] { --tw-gradient-from: #f6faef; }
+:root[data-theme='light'] [class*='via-[#1'] { --tw-gradient-via: #f0f7e0; }
+:root[data-theme='light'] [class*='to-[#0'] { --tw-gradient-to: #eef6df; }
+:root[data-theme='light'] [class*='to-[#1'] { --tw-gradient-to: #f6faef; }
+:root[data-theme='light'] [class*='to-[#C7CDD6]'] { --tw-gradient-to: #4d7c0f; }
+:root[data-theme='light'] [class*='from-[#D4FF3F]'] { --tw-gradient-from: #65a30d; }
+:root[data-theme='light'] [class*='via-[#D4FF3F]'] { --tw-gradient-via: #84cc16; }
+:root[data-theme='light'] [class*='to-[#D4FF3F]'] { --tw-gradient-to: #4d7c0f; }
+:root[data-theme='light'] [class*='from-[#A3E635]'] { --tw-gradient-from: #4d7c0f; }
+:root[data-theme='light'] [class*='to-[#A3E635]'] { --tw-gradient-to: #65a30d; }
+:root[data-theme='light'] [class*='text-[#A3E635]'] { color: #4d7c0f; }
+/* White-alpha borders/fills become green-alpha on bright surfaces */
+:root[data-theme='light'] [class*='border-white/'] { border-color: rgba(77, 124, 15, 0.16); }
+:root[data-theme='light'] [class*='divide-white/'] > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(77, 124, 15, 0.12);
+}
+:root[data-theme='light'] [class*='bg-white/'] { background-color: rgba(101, 163, 13, 0.08); }
+:root[data-theme='light'] [class*='hover:bg-white/']:hover { background-color: rgba(101, 163, 13, 0.1); }
+:root[data-theme='light'] [class*='hover:text-white']:hover { color: #16240a; }
+/* Soft green shadows instead of heavy black ones */
+:root[data-theme='light'] [class*='shadow-['] {
+  box-shadow: 0 14px 36px rgba(77, 124, 15, 0.14) !important;
+}
+:root[data-theme='light'] ::-webkit-scrollbar-track { background: #eef6df; }
+:root[data-theme='light'] ::-webkit-scrollbar-thumb { background: #b9cfa0; }
+:root[data-theme='light'] ::-webkit-scrollbar-thumb:hover { background: #84cc16; }
+:root[data-theme='light'] input,
+:root[data-theme='light'] select,
+:root[data-theme='light'] textarea {
+  color: #16240a;
+}
+:root[data-theme='light'] input::placeholder,
+:root[data-theme='light'] textarea::placeholder {
+  color: #87a36b;
+}
+
+/* ---------- Shared redesign language (both themes) ---------- */
+/* Bigger, friendlier radii like the references */
+.rounded-3xl { border-radius: 2rem; }
+.rounded-2xl { border-radius: 1.5rem; }
+.rounded-xl { border-radius: 1.1rem; }
+
+/* Progress ring (calories / macros) */
+.forma-ring {
+  --ring-size: 132px;
+  --ring-pct: 72;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  background: conic-gradient(
+    var(--forma-accent-strong) calc(var(--ring-pct) * 1%),
+    color-mix(in srgb, var(--forma-accent-strong) 16%, transparent) 0
+  );
+}
+.forma-ring > .forma-ring-core {
+  width: calc(var(--ring-size) - 20px);
+  height: calc(var(--ring-size) - 20px);
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background: var(--forma-card);
+}
+:root[data-theme='dark'] .forma-ring {
+  filter: drop-shadow(0 0 18px rgba(163, 230, 53, 0.35));
+}
+
+/* Bottom navigation pill with prominent center action */
+.forma-bottom-nav {
+  background: color-mix(in srgb, var(--forma-card) 92%, transparent);
+  border: 1px solid var(--forma-border);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+}
+:root[data-theme='light'] .forma-bottom-nav {
+  box-shadow: 0 18px 44px rgba(77, 124, 15, 0.2);
+}
+
+/* Contrast fixes from screenshot review */
+:root[data-theme='light'] [class*='text-orange-100'],
+:root[data-theme='light'] [class*='text-orange-200'],
+:root[data-theme='light'] [class*='text-red-100'],
+:root[data-theme='light'] [class*='text-red-200'],
+:root[data-theme='light'] [class*='text-amber-100'],
+:root[data-theme='light'] [class*='text-amber-200'] { color: #3f6212; }
+:root[data-theme='dark'] {
+  --color-orange-500: #65a30d;
+  --color-red-500: #65a30d;
+  --color-red-600: #4d7c0f;
+  --color-orange-600: #4d7c0f;
+}
+
+/* Neon-green halo around shield logo + brand name (dark); soft green in light */
+:root[data-theme='dark'] .forma-logo-glow {
+  box-shadow: 0 0 26px rgba(163, 230, 53, 0.55), 0 0 64px rgba(212, 255, 63, 0.22);
+}
+:root[data-theme='dark'] .forma-name-glow {
+  filter: drop-shadow(0 0 12px rgba(163, 230, 53, 0.55));
+}
+:root[data-theme='light'] .forma-logo-glow {
+  box-shadow: 0 10px 28px rgba(101, 163, 13, 0.35);
 }

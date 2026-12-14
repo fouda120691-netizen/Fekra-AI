@@ -49,7 +49,9 @@
       // Native app shell (Capacitor) only: enable the app's built-in local
       // preview mode (?autostart=1) so local features work with no backend.
       // No effect in regular browsers, where window.Capacitor is undefined.
-      if (window.Capacitor && !/[?&]autostart=/.test(window.location.search)) {
+      // Google Play builds (VITE_FORMA_PLAY_BUILD=true, substituted by Vite)
+      // skip the shim so testers/reviewers get the real sign-in gate.
+      if ('%VITE_FORMA_PLAY_BUILD%' !== 'true' && window.Capacitor && !/[?&]autostart=/.test(window.location.search)) {
         window.location.replace(window.location.pathname + '?autostart=1' + window.location.hash);
       }
     </script>

@@ -24,6 +24,9 @@ import {
   Zap,
   Lock,
   Crown,
+  Moon,
+  Sunset,
+  GlassWater,
 } from 'lucide-react';
 import {
   BREAKFAST_OPTIONS,
@@ -47,6 +50,8 @@ import {
   getMaxUnlockedAlternatives,
   isMealAlternativeUnlocked,
 } from '../utils/subscription';
+import { RamadanModeToggle } from './RamadanModeToggle';
+import { useRamadanMode } from '../utils/ramadan-mode';
 
 interface NutritionPageProps {
   userStats: UserStats;
@@ -64,6 +69,7 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
   onRequireUpgrade,
 }) => {
   const { effectiveTier, checkFeatureAccess } = useAuth();
+  const [ramadanMode] = useRamadanMode();
   const aiAccess = checkFeatureAccess('ai_chat');
   const fullAlternativesAccess = checkFeatureAccess('meal_alternatives_full');
   const maxUnlockedAlternatives = getMaxUnlockedAlternatives(effectiveTier);
@@ -96,6 +102,18 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
   };
 
   const getMealCategoryArabic = () => {
+    if (ramadanMode) {
+      switch (selectedMealCategory) {
+        case 'breakfast':
+          return 'السحور';
+        case 'lunch':
+          return 'الإفطار';
+        case 'dinner':
+          return 'وجبة بعد الإفطار';
+        case 'snack':
+          return 'سناكس بعد الإفطار';
+      }
+    }
     switch (selectedMealCategory) {
       case 'breakfast':
         return 'الإفطار';
@@ -217,18 +235,29 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
       <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#171112] via-[#111114] to-[#0B0B0E] border border-orange-500/25 shadow-[0_20px_50px_rgba(0,0,0,0.65)] relative overflow-hidden">
         <div className="absolute -top-24 -left-24 w-72 h-72 bg-red-600/12 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="max-w-3xl space-y-3 relative z-10">
+        <div className="relative z-10 flex flex-col-reverse sm:flex-row items-center gap-6">
+        <div className="max-w-3xl space-y-3 flex-1">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-orange-400">
             <Utensils className="w-4 h-4 text-red-500" />
-            <span>نظام الدايت والتغذية الصحية المصرية</span>
+            <span>{ramadanMode ? 'نظام أكل رمضان: سحور وإفطار بأكل بيتك المصري' : 'نظام الدايت والتغذية الصحية المصرية'}</span>
           </div>
 
           <h2 className="text-2xl sm:text-3xl font-black text-[#F8F7F4] tracking-tight">
-            دايت بأكل بيتك المصري.. شبع وبروتين واختيارات لا تنتهي
+            {ramadanMode
+              ? 'رمضان كريم 🌙 أكلك متظبط على السحور والإفطار'
+              : 'دايت بأكل بيتك المصري.. شبع وبروتين واختيارات لا تنتهي'}
           </h2>
 
           <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
-            يحتوي هذا القسم على <strong className="text-orange-400">خيارات متعددة لكل وجبة (لا تقل عن 6 أصناف)</strong> بسعراتها والماكروز المحسوبة. ولو مش عاجبك المكتوب، اضغط على زر البحث ليقترح عليك الكوتش أكلة مصرية بديلة وصحية فوراً!
+            {ramadanMode ? (
+              <>
+                نفس أصناف وبدائل فورمة المصرية، بس <strong className="text-orange-400">متعاد توقيتها على يوم الصيام</strong>: سحور يشبعك طول النهار، إفطار يعوضك، ووجبة بعد الإفطار تكمل بروتينك — والترطيب كله بين الإفطار والسحور.
+              </>
+            ) : (
+              <>
+                يحتوي هذا القسم على <strong className="text-orange-400">خيارات متعددة لكل وجبة (لا تقل عن 6 أصناف)</strong> بسعراتها والماكروز المحسوبة. ولو مش عاجبك المكتوب، اضغط على زر البحث ليقترح عليك الكوتش أكلة مصرية بديلة وصحية فوراً!
+              </>
+            )}
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -243,7 +272,92 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
             </div>
           </div>
         </div>
+        {/* Daily calorie ring (reference-style dashboard) */}
+        <div className="shrink-0 flex flex-col items-center gap-2">
+          <div className="forma-ring" style={{ ['--ring-pct' as any]: 72 }}>
+            <div className="forma-ring-core">
+              <div>
+                <div className="text-[10px] font-bold text-stone-400">سعراتك اليومية</div>
+                <div className="text-2xl font-black text-[#F8F7F4] font-mono tabular-nums leading-none">{targets.calories}</div>
+                <div className="text-[10px] font-bold text-orange-400 mt-1">سعرة 🔥</div>
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 text-[10px] font-black">
+            <span className="px-2 py-1 rounded-full bg-[#0B0B0E] border border-white/[0.08] text-stone-300">بروتين {targets.proteinGrams}جم</span>
+            <span className="px-2 py-1 rounded-full bg-[#0B0B0E] border border-white/[0.08] text-stone-300">نشويات {targets.carbsGrams}جم</span>
+            <span className="px-2 py-1 rounded-full bg-[#0B0B0E] border border-white/[0.08] text-stone-300">دهون {targets.fatsGrams}جم</span>
+          </div>
+        </div>
+        </div>
       </div>
+
+      {/* Ramadan fasting mode toggle (opt-in, off by default) */}
+      <RamadanModeToggle />
+
+      {/* Ramadan day timeline: meals retimed around suhoor and iftar */}
+      {ramadanMode && (
+        <div className="space-y-3 animate-fadeIn">
+          <div className="flex items-center gap-2 text-sm font-black text-[#F8F7F4]">
+            <Moon className="w-4 h-4 text-[#D4FF3F]" />
+            <span>يومك في رمضان: الأكل حوالين السحور والإفطار</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="p-4 rounded-2xl bg-[#111114] border border-[#A3E635]/35 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-black text-[#F8F7F4]">🌙 السحور</span>
+                <span className="text-[10px] font-bold text-[#D4FF3F] bg-[#D4FF3F]/10 border border-[#D4FF3F]/30 px-2 py-0.5 rounded-lg">قبل الفجر</span>
+              </div>
+              <p className="text-xs text-stone-300 leading-relaxed">
+                وجبة الشبع الطويل: بروتين بطيء الامتصاص وألياف من أصناف الإفطار المصرية تحت (فول، بيض، جبنة قريش، عيش بلدي) + كوبايتين مية قبل الأذان.
+              </p>
+              <div className="text-[11px] text-orange-400 font-bold">~450 - 550 سعرة · اختياراتها في تبويب «السحور» تحت</div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#111114] border border-[#A3E635]/35 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-black text-[#F8F7F4] flex items-center gap-1.5">
+                  <Sunset className="w-4 h-4 text-[#A3E635]" />
+                  الإفطار
+                </span>
+                <span className="text-[10px] font-bold text-[#D4FF3F] bg-[#D4FF3F]/10 border border-[#D4FF3F]/30 px-2 py-0.5 rounded-lg">عند المغرب</span>
+              </div>
+              <p className="text-xs text-stone-300 leading-relaxed">
+                ابدأ بتمر ومية وشوربة، صلّي المغرب، وبعدين الوجبة الرئيسية من أصناف الغداء تحت: بروتين محترم ونشويات تعوض طاقة اليوم.
+              </p>
+              <div className="text-[11px] text-orange-400 font-bold">~700 - 850 سعرة · اختياراتها في تبويب «الإفطار» تحت</div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#111114] border border-[#A3E635]/35 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-black text-[#F8F7F4]">🍽️ وجبة بعد الإفطار</span>
+                <span className="text-[10px] font-bold text-[#D4FF3F] bg-[#D4FF3F]/10 border border-[#D4FF3F]/30 px-2 py-0.5 rounded-lg">بعد التمرين / التراويح</span>
+              </div>
+              <p className="text-xs text-stone-300 leading-relaxed">
+                وجبة بروتين خفيفة من أصناف العشاء تحت تكمل احتياجك اليومي من البروتين وتساعد عضلاتك تتعافى وانت نايم.
+              </p>
+              <div className="text-[11px] text-orange-400 font-bold">~350 - 450 سعرة · اختياراتها في تبويب «وجبة بعد الإفطار» تحت</div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#111114] border border-[#D4FF3F]/30 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-black text-[#F8F7F4] flex items-center gap-1.5">
+                  <GlassWater className="w-4 h-4 text-[#D4FF3F]" />
+                  الترطيب
+                </span>
+                <span className="text-[10px] font-bold text-[#D4FF3F] bg-[#D4FF3F]/10 border border-[#D4FF3F]/30 px-2 py-0.5 rounded-lg">بين الإفطار والسحور</span>
+              </div>
+              <p className="text-xs text-stone-300 leading-relaxed">
+                وزّع احتياجك اليومي (<strong className="text-[#D4FF3F]">{targets.waterLiters} لتر</strong>) على الفترة من الإفطار للسحور: كوباية مية كل ساعة تقريباً، وقلل القهوة والشاي التقيل عشان ما يعطشوكش تاني يوم.
+              </p>
+              <div className="text-[11px] text-orange-400 font-bold">سجّل ميتك في متتبع المية تحت زي ما انت</div>
+            </div>
+          </div>
+          <p className="text-[11px] text-stone-500 leading-relaxed">
+            دي إرشادات عامة لتنظيم الأكل والتمرين في الصيام، ومش بديل عن مشورة طبية. لو عندك حالة صحية أو بتاخد أدوية بمواعيد، استشير طبيبك قبل الصيام.
+          </p>
+        </div>
+      )}
 
       {/* Quick AI Command Chips for Nutrition (Pro & VIP Only) */}
       <div className="p-4 rounded-2xl bg-[#111114] border border-white/[0.08] space-y-2.5">
@@ -311,7 +425,7 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
               onClick={() => setActiveSubTab(tab.id as any)}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold whitespace-nowrap transition border cursor-pointer ${
                 isActive
-                  ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_20px_rgba(220,38,38,0.3)]'
+                  ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_20px_rgba(101,163,13,0.3)]'
                   : 'bg-[#111114] text-stone-400 border-white/[0.08] hover:text-white hover:border-orange-500/35 hover:bg-[#16161B]'
               }`}
             >
@@ -327,12 +441,20 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
         <div className="space-y-6">
           {/* Meal Category Filter */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#111114] p-1.5 rounded-2xl border border-white/[0.08]">
-            {[
-              { id: 'breakfast', label: 'وجبة الإفطار 🍳', calories: '~450 - 550 سعرة' },
-              { id: 'lunch', label: 'وجبة الغداء 🍗', calories: '~600 - 750 سعرة' },
-              { id: 'dinner', label: 'وجبة العشاء 🧀', calories: '~350 - 450 سعرة' },
-              { id: 'snack', label: 'السناكس الصحية 🍎', calories: '~150 - 250 سعرة' },
-            ].map((cat) => {
+            {(ramadanMode
+              ? [
+                  { id: 'breakfast', label: 'السحور 🌙', calories: '~450 - 550 سعرة' },
+                  { id: 'lunch', label: 'الإفطار 🌅', calories: '~700 - 850 سعرة' },
+                  { id: 'dinner', label: 'وجبة بعد الإفطار 🍽️', calories: '~350 - 450 سعرة' },
+                  { id: 'snack', label: 'سناكس بعد الإفطار 🍎', calories: '~150 - 250 سعرة' },
+                ]
+              : [
+                  { id: 'breakfast', label: 'وجبة الإفطار 🍳', calories: '~450 - 550 سعرة' },
+                  { id: 'lunch', label: 'وجبة الغداء 🍗', calories: '~600 - 750 سعرة' },
+                  { id: 'dinner', label: 'وجبة العشاء 🧀', calories: '~350 - 450 سعرة' },
+                  { id: 'snack', label: 'السناكس الصحية 🍎', calories: '~150 - 250 سعرة' },
+                ]
+            ).map((cat) => {
               const isSelected = selectedMealCategory === cat.id;
               return (
                 <button
@@ -340,7 +462,7 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
                   onClick={() => setSelectedMealCategory(cat.id as any)}
                   className={`p-3 rounded-xl text-center transition cursor-pointer ${
                     isSelected
-                      ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white font-black shadow-[0_4px_18px_rgba(220,38,38,0.35)]'
+                      ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white font-black shadow-[0_4px_18px_rgba(101,163,13,0.35)]'
                       : 'text-stone-400 hover:text-white hover:bg-[#18181D]'
                   }`}
                 >
@@ -370,7 +492,7 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
                 <button
                   onClick={handleSearchAlternativeDish}
                   disabled={isSearchingRecipe}
-                  className="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(220,38,38,0.38)] border border-orange-400/30 transition transform active:scale-95 disabled:opacity-50 cursor-pointer"
+                  className="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(101,163,13,0.38)] border border-orange-400/30 transition transform active:scale-95 disabled:opacity-50 cursor-pointer"
                 >
                   {isSearchingRecipe ? (
                     <>
@@ -535,7 +657,7 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
                       !isUnlocked
                         ? 'bg-[#0B0B0E]/70 border-white/[0.06] text-stone-500 hover:border-orange-500/40 opacity-80'
                         : isSelected
-                        ? 'bg-gradient-to-b from-red-600/25 to-orange-600/15 border-orange-500 text-white shadow-[0_4px_18px_rgba(249,115,22,0.2)]'
+                        ? 'bg-gradient-to-b from-red-600/25 to-orange-600/15 border-orange-500 text-white shadow-[0_4px_18px_rgba(163,230,53,0.2)]'
                         : 'bg-[#0B0B0E] border-white/[0.07] text-stone-400 hover:text-stone-200 hover:border-orange-500/30'
                     }`}
                   >
@@ -719,7 +841,7 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
                     }}
                     className={`text-right cursor-pointer p-4 rounded-2xl border transition duration-200 flex flex-col justify-between space-y-3 ${
                       selectedAlternativeIndex === idx
-                        ? 'bg-[#0B0B0E] border-orange-500 shadow-[0_6px_22px_rgba(249,115,22,0.18)] ring-1 ring-orange-500/40'
+                        ? 'bg-[#0B0B0E] border-orange-500 shadow-[0_6px_22px_rgba(163,230,53,0.18)] ring-1 ring-orange-500/40'
                         : 'bg-[#0B0B0E] border-white/[0.07] hover:border-orange-500/35'
                     }`}
                   >

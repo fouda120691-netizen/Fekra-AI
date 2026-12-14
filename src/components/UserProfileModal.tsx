@@ -140,7 +140,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 bg-[#0B0B0E] border-b border-white/[0.08]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-red-600 to-orange-500 flex items-center justify-center text-white shadow-[0_0_16px_rgba(239,68,68,0.3)]">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-red-600 to-orange-500 flex items-center justify-center text-white shadow-[0_0_16px_rgba(163,230,53,0.3)]">
               <Target className="w-5 h-5" />
             </div>
             <div>
@@ -384,7 +384,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             <div className="pt-2">
               <button
                 type="submit"
-                className={`w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl font-black text-sm shadow-[0_8px_24px_rgba(220,38,38,0.35)] border border-orange-400/30 transition transform active:scale-98 cursor-pointer ${
+                className={`w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl font-black text-sm shadow-[0_8px_24px_rgba(101,163,13,0.35)] border border-orange-400/30 transition transform active:scale-98 cursor-pointer ${
                   justSaved
                     ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white scale-[1.01]'
                     : 'bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white'
@@ -450,7 +450,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               <button
                 type="button"
                 onClick={handleSubmit}
-                className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-sm shadow-[0_8px_24px_rgba(220,38,38,0.35)] border border-orange-400/30 transition transform active:scale-98 cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-sm shadow-[0_8px_24px_rgba(101,163,13,0.35)] border border-orange-400/30 transition transform active:scale-98 cursor-pointer"
               >
                 <Check className="w-4 h-4 stroke-[3]" />
                 <span>حفظ وضبط مواعيد التنبيهات</span>

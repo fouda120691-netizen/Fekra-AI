@@ -7,6 +7,7 @@
  */
 
 import { auth } from './firebase';
+import { resolveApiUrl } from './distribution';
 
 export interface SafeFetchResult<T> {
   ok: boolean;
@@ -44,7 +45,7 @@ export async function safeFetchJson<T = any>(
       mergedHeaders.set('Authorization', authHeader.Authorization);
     }
 
-    const res = await fetch(url, {
+    const res = await fetch(resolveApiUrl(url), {
       ...options,
       headers: mergedHeaders,
     });

@@ -269,7 +269,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ userStats }) => {
       {/* Header */}
       <div className="flex items-center justify-between gap-3 flex-wrap border-b border-white/[0.08] pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-red-600 to-orange-500 flex items-center justify-center text-white shadow-[0_0_16px_rgba(239,68,68,0.28)]">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-red-600 to-orange-500 flex items-center justify-center text-white shadow-[0_0_16px_rgba(163,230,53,0.28)]">
             <Moon className="w-5 h-5" />
           </div>
           <div>
@@ -404,7 +404,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ userStats }) => {
           <button
             type="submit"
             disabled={isSaving}
-            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(220,38,38,0.3)] transition transform active:scale-95 disabled:opacity-50 cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(101,163,13,0.3)] transition transform active:scale-95 disabled:opacity-50 cursor-pointer"
           >
             <Moon className="w-4 h-4 fill-current" />
             <span>{isSaving ? 'جارٍ الحفظ...' : 'حفظ تسجيل النوم'}</span>
@@ -455,7 +455,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ userStats }) => {
                   {/* Left Y Axis: Sleep Hours */}
                   <YAxis
                     yAxisId="left"
-                    stroke="#F97316"
+                    stroke="#A3E635"
                     fontSize={11}
                     tickLine={false}
                     domain={[0, 12]}
@@ -465,7 +465,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ userStats }) => {
                   <YAxis
                     yAxisId="right"
                     orientation="right"
-                    stroke="#EF4444"
+                    stroke="#65A30D"
                     fontSize={11}
                     tickLine={false}
                     domain={[0, 100]}
@@ -502,7 +502,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ userStats }) => {
                   <Bar
                     yAxisId="left"
                     dataKey="hours"
-                    fill="#EA580C"
+                    fill="#84CC16"
                     radius={[6, 6, 0, 0]}
                     maxBarSize={30}
                   />
@@ -511,10 +511,10 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ userStats }) => {
                     yAxisId="right"
                     type="monotone"
                     dataKey="performanceScore"
-                    stroke="#EF4444"
+                    stroke="#65A30D"
                     strokeWidth={2.5}
-                    dot={{ r: 4, fill: '#EF4444' }}
-                    activeDot={{ r: 6, fill: '#F87171' }}
+                    dot={{ r: 4, fill: '#65A30D' }}
+                    activeDot={{ r: 6, fill: '#BEF264' }}
                   />
                 </ComposedChart>
               </ResponsiveContainer>

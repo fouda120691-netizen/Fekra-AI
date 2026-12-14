@@ -193,7 +193,7 @@ export const BioscienceLabModal: React.FC<BioscienceLabModalProps> = ({
         {/* Top Header Bar */}
         <div className="p-4 sm:p-5 bg-gradient-to-r from-[#181113] via-[#111114] to-[#1A1410] border-b border-white/[0.08] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-red-600 via-red-500 to-orange-500 flex items-center justify-center text-white shadow-[0_8px_20px_rgba(220,38,38,0.4)] border border-orange-400/30">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-red-600 via-red-500 to-orange-500 flex items-center justify-center text-white shadow-[0_8px_20px_rgba(101,163,13,0.4)] border border-orange-400/30">
               <FlaskConical className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
             </div>
             <div>
@@ -227,7 +227,7 @@ export const BioscienceLabModal: React.FC<BioscienceLabModalProps> = ({
             onClick={() => setActiveTab('compounds')}
             className={`flex items-center justify-center gap-2 py-2 sm:py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer border ${
               activeTab === 'compounds'
-                ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_18px_rgba(220,38,38,0.3)]'
+                ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_18px_rgba(101,163,13,0.3)]'
                 : 'text-stone-400 hover:text-[#F8F7F4] hover:bg-[#16161B] border-transparent'
             }`}
           >
@@ -240,7 +240,7 @@ export const BioscienceLabModal: React.FC<BioscienceLabModalProps> = ({
             onClick={() => setActiveTab('pubmed')}
             className={`flex items-center justify-center gap-2 py-2 sm:py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer border ${
               activeTab === 'pubmed'
-                ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_18px_rgba(220,38,38,0.3)]'
+                ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_18px_rgba(101,163,13,0.3)]'
                 : 'text-stone-400 hover:text-[#F8F7F4] hover:bg-[#16161B] border-transparent'
             }`}
           >
@@ -253,7 +253,7 @@ export const BioscienceLabModal: React.FC<BioscienceLabModalProps> = ({
             onClick={() => setActiveTab('pathways')}
             className={`flex items-center justify-center gap-2 py-2 sm:py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer border ${
               activeTab === 'pathways'
-                ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_18px_rgba(220,38,38,0.3)]'
+                ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_18px_rgba(101,163,13,0.3)]'
                 : 'text-stone-400 hover:text-[#F8F7F4] hover:bg-[#16161B] border-transparent'
             }`}
           >
@@ -276,7 +276,7 @@ export const BioscienceLabModal: React.FC<BioscienceLabModalProps> = ({
                     onClick={() => fetchCompound(c.query)}
                     className={`text-xs px-3 py-1.5 rounded-xl border transition font-bold cursor-pointer ${
                       selectedCompoundName.toLowerCase() === c.query.toLowerCase()
-                        ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_16px_rgba(220,38,38,0.3)]'
+                        ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_16px_rgba(101,163,13,0.3)]'
                         : 'bg-[#16161B] hover:bg-[#221916] text-stone-300 border-white/10 hover:border-orange-500/40'
                     }`}
                   >
@@ -307,7 +307,7 @@ export const BioscienceLabModal: React.FC<BioscienceLabModalProps> = ({
               <button
                 type="submit"
                 disabled={isCompoundLoading}
-                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-xs sm:text-sm transition shrink-0 shadow-[0_8px_20px_rgba(220,38,38,0.35)] border border-orange-400/30 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-xs sm:text-sm transition shrink-0 shadow-[0_8px_20px_rgba(101,163,13,0.35)] border border-orange-400/30 cursor-pointer disabled:opacity-50"
               >
                 {isCompoundLoading ? 'جاري الفحص...' : 'فحص المركب'}
               </button>
@@ -393,7 +393,7 @@ export const BioscienceLabModal: React.FC<BioscienceLabModalProps> = ({
                           `مكمل ${compoundData.arName}`
                         );
                       }}
-                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white text-xs font-bold transition shadow-[0_6px_18px_rgba(220,38,38,0.3)] border border-orange-400/30 cursor-pointer"
+                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white text-xs font-bold transition shadow-[0_6px_18px_rgba(101,163,13,0.3)] border border-orange-400/30 cursor-pointer"
                     >
                       <Flame className="w-3.5 h-3.5" />
                       <span>كوتش فورمة FORMA</span>
@@ -436,7 +436,7 @@ export const BioscienceLabModal: React.FC<BioscienceLabModalProps> = ({
                     }}
                     className={`text-xs px-3 py-1.5 rounded-xl border transition font-bold cursor-pointer ${
                       pubMedQuery === topic
-                        ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_16px_rgba(220,38,38,0.3)]'
+                        ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white border-orange-400/40 shadow-[0_6px_16px_rgba(101,163,13,0.3)]'
                         : 'bg-[#16161B] hover:bg-[#221916] text-stone-300 border-white/10 hover:border-orange-500/40'
                     }`}
                   >
@@ -467,7 +467,7 @@ export const BioscienceLabModal: React.FC<BioscienceLabModalProps> = ({
               <button
                 type="submit"
                 disabled={isPubMedLoading}
-                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-xs sm:text-sm transition shrink-0 shadow-[0_8px_20px_rgba(220,38,38,0.35)] border border-orange-400/30 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-xs sm:text-sm transition shrink-0 shadow-[0_8px_20px_rgba(101,163,13,0.35)] border border-orange-400/30 cursor-pointer disabled:opacity-50"
               >
                 {isPubMedLoading ? 'جاري البحث...' : 'بحث في PubMed'}
               </button>

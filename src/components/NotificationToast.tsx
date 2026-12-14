@@ -40,13 +40,13 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ onNavigate
   const getBorderAndBg = () => {
     switch (activeToast.type) {
       case 'water':
-        return 'border-red-500/45 from-[#111114] via-[#1B1112] to-[#111114] shadow-[0_12px_36px_rgba(220,38,38,0.28)]';
+        return 'border-red-500/45 from-[#111114] via-[#1B1112] to-[#111114] shadow-[0_12px_36px_rgba(101,163,13,0.28)]';
       case 'meal':
-        return 'border-orange-500/45 from-[#111114] via-[#1B1510] to-[#111114] shadow-[0_12px_36px_rgba(234,88,12,0.28)]';
+        return 'border-orange-500/45 from-[#111114] via-[#1B1510] to-[#111114] shadow-[0_12px_36px_rgba(132,204,22,0.28)]';
       case 'workout':
-        return 'border-amber-500/45 from-[#111114] via-[#1A140F] to-[#111114] shadow-[0_12px_36px_rgba(245,158,11,0.25)]';
+        return 'border-amber-500/45 from-[#111114] via-[#1A140F] to-[#111114] shadow-[0_12px_36px_rgba(190,242,100,0.25)]';
       default:
-        return 'border-orange-500/40 from-[#111114] via-[#181214] to-[#111114] shadow-[0_12px_36px_rgba(220,38,38,0.25)]';
+        return 'border-orange-500/40 from-[#111114] via-[#181214] to-[#111114] shadow-[0_12px_36px_rgba(101,163,13,0.25)]';
     }
   };
 

@@ -318,7 +318,7 @@ export const NotificationSettingsSection: React.FC<NotificationSettingsSectionPr
               <button
                 type="button"
                 onClick={() => triggerTestAlert('workout')}
-                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-amber-500 border border-orange-400/30 text-white text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-[0_6px_18px_rgba(220,38,38,0.3)]"
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-amber-500 border border-orange-400/30 text-white text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-[0_6px_18px_rgba(101,163,13,0.3)]"
               >
                 <Dumbbell className="w-3.5 h-3.5" />
                 <span>تجربة تنبيه التمرين</span>

@@ -148,7 +148,7 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ userStats }) => {
       {/* Header Bar */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 mb-5">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-red-600 to-orange-500 flex items-center justify-center text-white shadow-[0_0_20px_rgba(239,68,68,0.35)] shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-red-600 to-orange-500 flex items-center justify-center text-white shadow-[0_0_20px_rgba(163,230,53,0.35)] shrink-0">
             <Droplets className="w-6 h-6 fill-current" />
           </div>
           <div>
@@ -286,8 +286,8 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ userStats }) => {
             <div
               className={`h-full rounded-full transition-all duration-300 ${
                 isGoalReached
-                  ? 'bg-gradient-to-r from-red-500 via-orange-500 to-amber-400 shadow-[0_0_12px_rgba(249,115,22,0.7)]'
-                  : 'bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 shadow-[0_0_10px_rgba(220,38,38,0.45)]'
+                  ? 'bg-gradient-to-r from-red-500 via-orange-500 to-amber-400 shadow-[0_0_12px_rgba(163,230,53,0.7)]'
+                  : 'bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 shadow-[0_0_10px_rgba(101,163,13,0.45)]'
               }`}
               style={{ width: `${percentage}%` }}
             />
@@ -347,7 +347,7 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ userStats }) => {
                 }}
                 className={`relative group flex flex-col items-center justify-center p-2 rounded-xl transition-all duration-200 transform hover:scale-105 active:scale-95 border cursor-pointer ${
                   isFilled
-                    ? 'bg-gradient-to-b from-red-600/25 to-orange-500/20 border-orange-500/60 text-orange-300 shadow-[0_0_12px_rgba(249,115,22,0.2)]'
+                    ? 'bg-gradient-to-b from-red-600/25 to-orange-500/20 border-orange-500/60 text-orange-300 shadow-[0_0_12px_rgba(163,230,53,0.2)]'
                     : 'bg-[#0B0B0E] border-white/[0.07] text-stone-500 hover:border-orange-500/35 hover:text-stone-300'
                 }`}
                 title={`كوب ${index + 1} (250 مل) - اضغط للتحديد أو الإلغاء`}
@@ -368,7 +368,7 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ userStats }) => {
         <button
           type="button"
           onClick={() => handleAddMl(250)}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 text-white font-black text-xs shadow-[0_4px_16px_rgba(220,38,38,0.3)] transition transform active:scale-95 cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 text-white font-black text-xs shadow-[0_4px_16px_rgba(101,163,13,0.3)] transition transform active:scale-95 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>+ كوب (250 مل)</span>
@@ -378,7 +378,7 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ userStats }) => {
         <button
           type="button"
           onClick={() => handleAddMl(500)}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-black text-xs shadow-[0_4px_16px_rgba(234,88,12,0.28)] transition transform active:scale-95 cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-black text-xs shadow-[0_4px_16px_rgba(132,204,22,0.28)] transition transform active:scale-95 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>+ زجاجة (500 مل)</span>

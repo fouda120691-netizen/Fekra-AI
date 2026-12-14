@@ -14,6 +14,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { collection, doc, setDoc, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
+import { resolveApiUrl } from '../lib/distribution';
 
 interface ChatMessage {
   id: string;
@@ -245,7 +246,7 @@ export const GeminiChatModal: React.FC<GeminiChatModalProps> = ({ isOpen, onClos
         if (token) headers.Authorization = `Bearer ${token}`;
       } catch {}
 
-      const res = await fetch('/api/gemini/chat', {
+      const res = await fetch(resolveApiUrl('/api/gemini/chat'), {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -335,7 +336,7 @@ export const GeminiChatModal: React.FC<GeminiChatModalProps> = ({ isOpen, onClos
         {/* Top Header Bar */}
         <div className="p-3.5 sm:p-4 bg-gradient-to-r from-[#181113] via-[#111114] to-[#1A1410] border-b border-white/[0.08] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-red-600 via-red-500 to-orange-500 flex items-center justify-center shadow-[0_8px_20px_rgba(220,38,38,0.4)] border border-orange-400/30">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-red-600 via-red-500 to-orange-500 flex items-center justify-center shadow-[0_8px_20px_rgba(101,163,13,0.4)] border border-orange-400/30">
               <Bot className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -406,7 +407,7 @@ export const GeminiChatModal: React.FC<GeminiChatModalProps> = ({ isOpen, onClos
                   className={`max-w-[85%] sm:max-w-[78%] rounded-2xl p-3.5 sm:p-4 text-xs sm:text-sm leading-relaxed shadow-sm ${
                     isBot
                       ? 'bg-[#141418] border border-white/[0.08] text-[#F8F7F4] rounded-tr-none'
-                      : 'bg-gradient-to-l from-red-600 via-red-500 to-orange-500 text-white rounded-tl-none font-medium border border-orange-400/30 shadow-[0_8px_24px_rgba(220,38,38,0.28)]'
+                      : 'bg-gradient-to-l from-red-600 via-red-500 to-orange-500 text-white rounded-tl-none font-medium border border-orange-400/30 shadow-[0_8px_24px_rgba(101,163,13,0.28)]'
                   }`}
                 >
                   <div className="whitespace-pre-line space-y-1.5 font-sans">
@@ -528,7 +529,7 @@ export const GeminiChatModal: React.FC<GeminiChatModalProps> = ({ isOpen, onClos
               <button
                 type="button"
                 onClick={handleStopThinking}
-                className="px-4 py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-[0_8px_20px_rgba(220,38,38,0.4)] border border-red-400/40 transition transform active:scale-95 shrink-0 cursor-pointer"
+                className="px-4 py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-[0_8px_20px_rgba(101,163,13,0.4)] border border-red-400/40 transition transform active:scale-95 shrink-0 cursor-pointer"
                 title="إيقاف التفكير والتحليل الآن"
               >
                 <Square className="w-4 h-4 fill-current" />
@@ -539,7 +540,7 @@ export const GeminiChatModal: React.FC<GeminiChatModalProps> = ({ isOpen, onClos
                 type="submit"
                 disabled={!input.trim()}
                 aria-label="إرسال السؤال"
-                className="p-3 rounded-2xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-bold transition shadow-[0_8px_24px_rgba(220,38,38,0.35)] border border-orange-400/30 disabled:opacity-50 disabled:pointer-events-none shrink-0 cursor-pointer"
+                className="p-3 rounded-2xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-bold transition shadow-[0_8px_24px_rgba(101,163,13,0.35)] border border-orange-400/30 disabled:opacity-50 disabled:pointer-events-none shrink-0 cursor-pointer"
                 title="إرسال السؤال"
               >
                 <Send className="w-4 h-4 rotate-180" />

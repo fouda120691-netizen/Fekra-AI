@@ -20,11 +20,14 @@ import {
   Lock,
   Eye,
   EyeOff,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { UserStats, formatGoalLabel } from '../utils/fitness-calculator';
 import { SubscriptionTier, formatTierLabelAr, ADMIN_EMAIL, normalizeEmail } from '../utils/subscription';
 import { hasOwnerPassword, setOwnerPassword, verifyOwnerPassword } from '../utils/owner-access';
 import { useNotifications } from '../context/NotificationContext';
+import { useTheme } from '../utils/theme';
 import formaIcon from '../assets/images/forma-icon-shield.png';
 
 interface HeaderProps {
@@ -58,6 +61,7 @@ export const Header: React.FC<HeaderProps> = ({
   effectiveTier,
   isAdmin,
 }) => {
+  const [theme, , toggleTheme] = useTheme();
   const [isNotifDropdownOpen, setIsNotifDropdownOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
   const { history, clearHistory, markAllAsRead, unreadCount, settings } = useNotifications();
@@ -208,7 +212,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="relative group cursor-pointer shrink-0"
               aria-label="العودة إلى الصفحة الرئيسية فورمة FORMA"
             >
-              <div className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-[#0B0B0E] p-0.5 overflow-hidden border border-orange-500/40 shadow-[0_6px_22px_rgba(255,77,0,0.42)] transform group-hover:scale-105 transition">
+              <div className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-[#0B0B0E] p-0.5 overflow-hidden border border-orange-500/40 forma-logo-glow transform group-hover:scale-105 transition">
                 <img
                   src={formaIcon}
                   alt="شعار فورمة FORMA"
@@ -221,7 +225,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="hidden sm:block">
               <div className="flex items-center gap-2 whitespace-nowrap">
                 <h1 className="text-base sm:text-2xl font-black tracking-tight text-[#F8F7F4]">
-                  <span className="bg-gradient-to-l from-[#FF4D00] via-orange-400 to-[#C7CDD6] bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-l from-[#A3E635] via-[#D4FF3F] to-[#65A30D] forma-name-glow bg-clip-text text-transparent">
                     فورمة FORMA
                   </span>
                 </h1>
@@ -263,6 +267,17 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="hidden sm:inline">دخول المالك</span>
               </button>
             )}
+
+            {/* Theme toggle: light (day) / dark (night) */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="relative p-2.5 rounded-xl bg-[#141418] hover:bg-[#1C1917] text-orange-300 hover:text-orange-200 border border-white/[0.08] hover:border-orange-500/40 transition flex items-center justify-center cursor-pointer shrink-0"
+              title={theme === 'dark' ? 'الوضع النهاري الفاتح' : 'الوضع الليلي الداكن'}
+              aria-label={theme === 'dark' ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي'}
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
 
             {/* Notification Center Bell Trigger & Dropdown */}
             <div ref={notifRef}>
@@ -400,7 +415,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenGeminiChat}
-              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-bold text-[11px] sm:text-sm shadow-[0_4px_18px_rgba(234,88,12,0.32)] transition transform active:scale-95 whitespace-nowrap shrink-0 border border-orange-400/30 cursor-pointer"
+              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-bold text-[11px] sm:text-sm shadow-[0_4px_18px_rgba(132,204,22,0.32)] transition transform active:scale-95 whitespace-nowrap shrink-0 border border-orange-400/30 cursor-pointer"
               title={
                 effectiveTier === 'free'
                   ? 'روبوت Gemini متاح لمشتركي باقة Pro الاحترافية و VIP النخبة فقط'
@@ -421,7 +436,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => onOpenCoach()}
-              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-700 via-red-600 to-orange-500 hover:from-red-600 hover:via-orange-500 hover:to-amber-500 text-white font-black text-[11px] sm:text-sm shadow-[0_6px_22px_rgba(220,38,38,0.4)] transition transform active:scale-95 whitespace-nowrap shrink-0 border border-orange-400/35 cursor-pointer"
+              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-700 via-red-600 to-orange-500 hover:from-red-600 hover:via-orange-500 hover:to-amber-500 text-white font-black text-[11px] sm:text-sm shadow-[0_6px_22px_rgba(101,163,13,0.4)] transition transform active:scale-95 whitespace-nowrap shrink-0 border border-orange-400/35 cursor-pointer"
               title={
                 effectiveTier === 'free'
                   ? 'كوتش فورمة FORMA متاح لمشتركي باقة Pro الاحترافية و VIP النخبة فقط'
@@ -458,7 +473,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => setActiveTab('nutrition')}
             className={`relative flex items-center justify-center gap-2 py-2.5 sm:py-3 px-3 rounded-xl font-black text-xs sm:text-sm transition-all duration-200 cursor-pointer whitespace-nowrap ${
               activeTab === 'nutrition'
-                ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-[0_6px_22px_rgba(220,38,38,0.38)] border border-orange-400/35'
+                ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-[0_6px_22px_rgba(101,163,13,0.38)] border border-orange-400/35'
                 : 'text-stone-400 hover:text-[#F8F7F4] hover:bg-white/[0.04] border border-transparent'
             }`}
           >
@@ -472,7 +487,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => setActiveTab('gym')}
             className={`relative flex items-center justify-center gap-2 py-2.5 sm:py-3 px-3 rounded-xl font-black text-xs sm:text-sm transition-all duration-200 cursor-pointer whitespace-nowrap ${
               activeTab === 'gym'
-                ? 'bg-gradient-to-r from-orange-600 to-red-600 text-white shadow-[0_6px_22px_rgba(234,88,12,0.38)] border border-orange-400/35'
+                ? 'bg-gradient-to-r from-orange-600 to-red-600 text-white shadow-[0_6px_22px_rgba(132,204,22,0.38)] border border-orange-400/35'
                 : 'text-stone-400 hover:text-[#F8F7F4] hover:bg-white/[0.04] border border-transparent'
             }`}
           >

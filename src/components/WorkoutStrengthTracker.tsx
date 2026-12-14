@@ -588,7 +588,7 @@ export const WorkoutStrengthTracker: React.FC<WorkoutStrengthTrackerProps> = ({
             <button
               type="submit"
               disabled={isSaving}
-              className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-sm flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(220,38,38,0.35)] border border-orange-400/30 transition transform active:scale-95 disabled:opacity-50 cursor-pointer"
+              className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-red-600 via-red-500 to-orange-500 hover:from-red-500 hover:via-orange-500 hover:to-amber-500 text-white font-black text-sm flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(101,163,13,0.35)] border border-orange-400/30 transition transform active:scale-95 disabled:opacity-50 cursor-pointer"
             >
               <Dumbbell className="w-4 h-4" />
               <span>{isSaving ? 'جارٍ الحفظ...' : 'تسجيل التمرينة وحفظ التقدم'}</span>
@@ -702,19 +702,19 @@ export const WorkoutStrengthTracker: React.FC<WorkoutStrengthTrackerProps> = ({
                       <Line
                         type="monotone"
                         dataKey="weightKg"
-                        stroke="#F97316"
+                        stroke="#A3E635"
                         strokeWidth={3}
-                        dot={{ r: 5, fill: '#F97316', stroke: '#0B0B0E', strokeWidth: 2 }}
-                        activeDot={{ r: 7, fill: '#FB923C' }}
+                        dot={{ r: 5, fill: '#A3E635', stroke: '#0B0B0E', strokeWidth: 2 }}
+                        activeDot={{ r: 7, fill: '#D4FF3F' }}
                       />
                       <Line
                         type="monotone"
                         dataKey="estimated1RM"
-                        stroke="#EF4444"
+                        stroke="#65A30D"
                         strokeWidth={2.5}
                         strokeDasharray="4 4"
-                        dot={{ r: 4, fill: '#EF4444', stroke: '#0B0B0E', strokeWidth: 2 }}
-                        activeDot={{ r: 6, fill: '#F87171' }}
+                        dot={{ r: 4, fill: '#65A30D', stroke: '#0B0B0E', strokeWidth: 2 }}
+                        activeDot={{ r: 6, fill: '#BEF264' }}
                       />
                     </LineChart>
                   </ResponsiveContainer>

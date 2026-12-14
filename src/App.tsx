@@ -17,7 +17,7 @@ import { NotificationToast } from './components/NotificationToast';
 import { AuthGate } from './components/AuthGate';
 import { useAuth } from './context/AuthContext';
 import { UserStats, Goal, ActivityLevel, Gender } from './utils/fitness-calculator';
-import { Flame, Bot, ShieldAlert, LogOut, Lock } from 'lucide-react';
+import { Flame, Bot, ShieldAlert, LogOut, Lock, Utensils, Dumbbell, User, Crown } from 'lucide-react';
 import formaIcon from './assets/images/forma-icon-shield.png';
 
 export default function App() {
@@ -190,7 +190,7 @@ export default function App() {
     return (
       <div className="min-h-screen bg-[#08080A] flex flex-col items-center justify-center p-4 text-center font-['Cairo',sans-serif]">
         <div className="relative mb-5">
-          <div className="w-20 h-20 rounded-2xl bg-[#0B0B0E] p-0.5 overflow-hidden shadow-[0_0_45px_rgba(255,77,0,0.45)] border border-orange-500/40">
+          <div className="w-20 h-20 rounded-2xl bg-[#0B0B0E] p-0.5 overflow-hidden forma-logo-glow border border-orange-500/40">
             <img
               src={formaIcon}
               alt="شعار فورمة FORMA"
@@ -240,7 +240,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#08080A] text-[#F8F7F4] flex flex-col font-['Cairo',sans-serif] selection:bg-orange-600 selection:text-white overflow-x-hidden w-full max-w-full relative">
       {/* Subtle Luxury Top Radial Warmth */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(220,38,38,0.09),rgba(249,115,22,0.04)_45%,transparent_75%)] z-0" />
+      <div className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(101,163,13,0.09),rgba(163,230,53,0.04)_45%,transparent_75%)] z-0" />
 
       {/* Real-time In-app Notification Alert Toast */}
       <NotificationToast onNavigateTab={setActiveTab} />
@@ -296,7 +296,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => handleOpenCoach()}
-          className="group relative flex items-center gap-2.5 py-3 px-5 rounded-2xl bg-gradient-to-r from-red-700 via-red-600 to-orange-500 hover:from-red-600 hover:via-orange-600 hover:to-amber-500 text-white font-bold text-sm shadow-[0_10px_30px_rgba(220,38,38,0.4)] hover:shadow-[0_14px_40px_rgba(249,115,22,0.5)] border border-orange-400/35 transform hover:-translate-y-0.5 active:scale-95 transition-all duration-200 cursor-pointer whitespace-nowrap"
+          className="group relative flex items-center gap-2.5 py-3 px-5 rounded-2xl bg-gradient-to-r from-red-700 via-red-600 to-orange-500 hover:from-red-600 hover:via-orange-600 hover:to-amber-500 text-white font-bold text-sm shadow-[0_10px_30px_rgba(101,163,13,0.4)] hover:shadow-[0_14px_40px_rgba(163,230,53,0.5)] border border-orange-400/35 transform hover:-translate-y-0.5 active:scale-95 transition-all duration-200 cursor-pointer whitespace-nowrap"
           title={
             effectiveTier === 'free'
               ? 'أداة كوتش فورمة FORMA متاحة لمشتركي باقة Pro و VIP فقط'
@@ -319,7 +319,7 @@ export default function App() {
         <button
           type="button"
           onClick={handleOpenGeminiChat}
-          className="group relative flex items-center gap-2.5 py-3 px-5 rounded-2xl bg-[#141418] hover:bg-[#1C1917] text-[#F8F7F4] font-bold text-sm shadow-[0_10px_30px_rgba(0,0,0,0.7)] hover:shadow-[0_12px_36px_rgba(234,88,12,0.28)] border border-orange-500/40 hover:border-orange-400/70 transform hover:-translate-y-0.5 active:scale-95 transition-all duration-200 cursor-pointer whitespace-nowrap"
+          className="group relative flex items-center gap-2.5 py-3 px-5 rounded-2xl bg-[#141418] hover:bg-[#1C1917] text-[#F8F7F4] font-bold text-sm shadow-[0_10px_30px_rgba(0,0,0,0.7)] hover:shadow-[0_12px_36px_rgba(132,204,22,0.28)] border border-orange-500/40 hover:border-orange-400/70 transform hover:-translate-y-0.5 active:scale-95 transition-all duration-200 cursor-pointer whitespace-nowrap"
           title={
             effectiveTier === 'free'
               ? 'روبوت Gemini المستقل متاح لمشتركي باقة Pro و VIP فقط'
@@ -340,7 +340,7 @@ export default function App() {
       </div>
 
       {/* Mobile-only compact AI action buttons (phones): same handlers as desktop */}
-      <div className="sm:hidden fixed bottom-5 left-4 z-30">
+      <div className="sm:hidden fixed bottom-28 left-4 z-30">
         <button
           type="button"
           onClick={() => handleOpenCoach()}
@@ -350,7 +350,7 @@ export default function App() {
               ? 'كوتش فورمة FORMA متاح لمشتركي باقة Pro و VIP فقط'
               : 'افتح كوتش فورمة FORMA'
           }
-          className="relative w-13 h-13 rounded-full bg-gradient-to-r from-red-700 via-red-600 to-orange-500 hover:from-red-600 hover:via-orange-600 hover:to-amber-500 text-white shadow-[0_10px_28px_rgba(220,38,38,0.5)] border border-orange-400/35 active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center"
+          className="relative w-13 h-13 rounded-full bg-gradient-to-r from-red-700 via-red-600 to-orange-500 hover:from-red-600 hover:via-orange-600 hover:to-amber-500 text-white shadow-[0_10px_28px_rgba(101,163,13,0.5)] border border-orange-400/35 active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center"
         >
           <Flame className="w-6 h-6 fill-white/90 text-white" />
           {effectiveTier === 'free' && (
@@ -362,7 +362,7 @@ export default function App() {
         </button>
       </div>
 
-      <div className="sm:hidden fixed bottom-5 right-4 z-30">
+      <div className="sm:hidden fixed bottom-28 right-4 z-30">
         <button
           type="button"
           onClick={handleOpenGeminiChat}
@@ -385,6 +385,33 @@ export default function App() {
           )}
         </button>
       </div>
+
+
+      {/* Bottom navigation (mobile): reference-style pill with center coach action */}
+      <nav className="sm:hidden fixed bottom-4 inset-x-3 z-40 forma-bottom-nav rounded-full px-2 py-2" aria-label="التنقل الرئيسي">
+        <div className="flex items-end justify-around">
+          <button type="button" onClick={() => { setActiveTab('nutrition'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-full text-[10px] font-black transition cursor-pointer ${activeTab === 'nutrition' ? 'text-orange-400' : 'text-stone-400'}`} aria-label="الدايت والتغذية">
+            <Utensils className="w-5 h-5" /><span>التغذية</span>
+          </button>
+          <button type="button" onClick={() => { setActiveTab('gym'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-full text-[10px] font-black transition cursor-pointer ${activeTab === 'gym' ? 'text-orange-400' : 'text-stone-400'}`} aria-label="الجيم والتمارين">
+            <Dumbbell className="w-5 h-5" /><span>التمرين</span>
+          </button>
+          <button type="button" onClick={() => handleOpenCoach()} aria-label="كوتش فورمة FORMA"
+            style={{ borderColor: 'var(--forma-bg)' }} className="-mt-7 w-14 h-14 rounded-full bg-gradient-to-br from-red-600 to-orange-500 text-white shadow-[0_12px_30px_rgba(101,163,13,0.5)] border-4 active:scale-95 transition flex items-center justify-center cursor-pointer">
+            <Flame className="w-6 h-6 fill-white/90" />
+          </button>
+          <button type="button" onClick={() => openSubscriptionWithReason()}
+            className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-full text-[10px] font-black text-stone-400 transition cursor-pointer" aria-label="الاشتراكات والباقات">
+            <Crown className="w-5 h-5" /><span>الباقات</span>
+          </button>
+          <button type="button" onClick={() => setIsProfileOpen(true)}
+            className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-full text-[10px] font-black text-stone-400 transition cursor-pointer" aria-label="ملفك الشخصي">
+            <User className="w-5 h-5" /><span>ملفي</span>
+          </button>
+        </div>
+      </nav>
 
       {/* Footer */}
       <footer className="relative z-10 mt-auto border-t border-white/[0.07] bg-[#0B0B0E] py-8 px-4 text-xs text-stone-500">
