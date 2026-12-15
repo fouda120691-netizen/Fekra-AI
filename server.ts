@@ -51,8 +51,15 @@ app.use(express.json({ limit: '100kb' }));
 // Load Firebase Project ID for ID token verification (non-secret public identifier)
 let FIREBASE_PROJECT_ID = '';
 try {
-  const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
-  if (fs.existsSync(configPath)) {
+  // Local/Render: config sits next to server.ts. Vercel: the bundled
+  // function lives in api/, config is included at the project root.
+  const candidates = [
+    path.resolve(__dirname, 'firebase-applet-config.json'),
+    path.resolve(__dirname, '..', 'firebase-applet-config.json'),
+    path.resolve(process.cwd(), 'firebase-applet-config.json'),
+  ];
+  const configPath = candidates.find((p) => fs.existsSync(p));
+  if (configPath) {
     const parsedCfg = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
     FIREBASE_PROJECT_ID = String(parsedCfg?.projectId || '');
   }
@@ -147,6 +154,31 @@ async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedAuthUser 
     return null;
   }
 }
+
+// CORS for the Capacitor APK (origin https://localhost on Android,
+// capacitor://localhost on iOS) calling this API cross-origin on Render.
+// Bearer-token auth only, no cookies, so reflecting an allow-listed
+// origin is safe. Without this the browser blocks every coach request.
+const CORS_ALLOWED_ORIGINS = new Set([
+  'https://localhost',
+  'capacitor://localhost',
+  'http://localhost',
+]);
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  const origin = req.headers.origin || '';
+  const isLocalDev = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  if (CORS_ALLOWED_ORIGINS.has(origin) || isLocalDev) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Max-Age', '86400');
+  }
+  if (req.method === 'OPTIONS') {
+    return res.status(204).end();
+  }
+  next();
+});
 
 // Verify Bearer token on /api/* routes (rejects forged/expired tokens immediately)
 app.use('/api', async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
@@ -410,8 +442,10 @@ function userSummaryFrom(userData: any): string | undefined {
 /** SSE helpers for streamed chat replies. */
 function startSse(res: Response) {
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
+  // Disable proxy buffering so tokens stream through Vercel/CDN layers.
+  res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
 }
 function sseSend(res: Response, payload: Record<string, any>) {
@@ -1984,4 +2018,11 @@ async function startServer() {
   });
 }
 
-startServer();
+// On Vercel the app is exported as a serverless function (api/index.js,
+// bundled from this file at build time) and must not listen or mount Vite.
+// Locally / on Render / Railway, `npm start` boots the long-lived server.
+if (!process.env.VERCEL) {
+  startServer();
+}
+
+export default app;
