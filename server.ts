@@ -2025,4 +2025,59 @@ if (!process.env.VERCEL) {
   startServer();
 }
 
-export default app;
+// Vercel's rewrite (/api/(.*) -> /api/index.js) does not guarantee the
+// function sees the client's exact path: live, requests arrived with a
+// mangled path (e.g. a doubled leading slash, //api/coach/chat) that
+// matched no Express route — not even the /api/* JSON catch-all — and
+// fell through to Express's default HTML 404, while the identical
+// bundle invoked locally with the clean path worked. Normalize the
+// path back to the canonical /api/... form before Express routing.
+// Only applied to the exported Vercel handler; `npm start` (local /
+// Render) serves `app` directly and is unaffected.
+function normalizeVercelRequestUrl(req: Request): void {
+  let url = req.url || '/';
+  // Absolute-form request target (proxy style) -> origin-form.
+  if (/^https?:\/\//i.test(url)) {
+    try {
+      const parsed = new URL(url);
+      url = parsed.pathname + parsed.search;
+    } catch {
+      /* keep original */
+    }
+  }
+  const qIndex = url.indexOf('?');
+  let pathname = qIndex >= 0 ? url.slice(0, qIndex) : url;
+  const search = qIndex >= 0 ? url.slice(qIndex) : '';
+
+  // If Vercel handed us only the function path, recover the original
+  // client path from its forwarding headers when present.
+  if (pathname === '/api/index.js' || pathname === '/api' || pathname === '/api/') {
+    const original =
+      req.headers['x-matched-path'] ||
+      req.headers['x-vercel-original-path'] ||
+      req.headers['x-original-path'];
+    if (typeof original === 'string' && original.startsWith('/api/')) {
+      pathname = original.split('?')[0];
+    }
+  }
+
+  pathname = pathname.replace(/%2f/gi, '/').replace(/\/{2,}/g, '/');
+  if (pathname.startsWith('/api/index.js/')) {
+    pathname = pathname.slice('/api/index.js'.length);
+    if (!pathname.startsWith('/api/')) pathname = '/api' + pathname;
+  } else if (
+    !pathname.startsWith('/api/') &&
+    /^\/(security|coach|gemini|science)\//.test(pathname)
+  ) {
+    // Function mount stripped the /api prefix; restore it.
+    pathname = '/api' + pathname;
+  }
+  req.url = pathname + search;
+}
+
+export default function handler(req: Request, res: Response) {
+  if (process.env.VERCEL) {
+    normalizeVercelRequestUrl(req);
+  }
+  return app(req, res);
+}
