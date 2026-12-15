@@ -406,11 +406,16 @@ async function streamGeminiContentSafe(
 // providers, so only the same non-identifying grounding already sent
 // to Gemini goes here. Any failure falls back to knowledge replies.
 // Env overrides: FREE_AI_BASE_URL, FREE_AI_MODEL, FREE_AI_TIMEOUT_MS,
-// FREE_AI_ENABLED=false to disable entirely.
+// FREE_AI_ENABLED=false to disable entirely, FREE_AI_INSTANT=false to
+// re-enable model reasoning (thinking mode).
 // ==========================================
 const FREE_AI_BASE_URL = (process.env.FREE_AI_BASE_URL || 'https://ai-gateway.kilo.ai/api/v1').replace(/\/+$/, '');
 const FREE_AI_MODEL = process.env.FREE_AI_MODEL || 'nvidia/nemotron-3.5-lightning:free';
-const FREE_AI_TIMEOUT_MS = Number(process.env.FREE_AI_TIMEOUT_MS) || 45000;
+const FREE_AI_TIMEOUT_MS = Number(process.env.FREE_AI_TIMEOUT_MS) || 30000;
+// Kilo catalog "instant" variant for this model: reasoning disabled.
+// Thinking mode spent ~550+ tokens / 15-30s reasoning before the first
+// content token (and sometimes returned empty); instant answers directly.
+const FREE_AI_INSTANT = process.env.FREE_AI_INSTANT !== 'false';
 
 function hasGeminiKey(): boolean {
   return Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY');
@@ -447,8 +452,10 @@ async function streamFreeContentSafe(
         model: FREE_AI_MODEL,
         messages: toChatMessages(contents, systemInstruction),
         temperature,
-        // Free model spends ~550 tokens reasoning before answering.
-        max_tokens: 3000,
+        // Instant mode: no reasoning tokens, answer budget only.
+        // Thinking mode (FREE_AI_INSTANT=false) needs room to reason.
+        max_tokens: FREE_AI_INSTANT ? 1500 : 3000,
+        ...(FREE_AI_INSTANT ? { reasoning: { enabled: false, effort: 'none' } } : {}),
         stream: true,
       }),
       signal: AbortSignal.timeout(timeoutMs),
@@ -517,8 +524,8 @@ async function generateChatContentSafe(params: {
     const gemini = await generateGeminiContentSafe(params);
     if (gemini?.text) return gemini;
   }
-  // Free model reasons before answering; give it its full budget
-  // regardless of the tighter Gemini timeout the caller asked for.
+  // Give the free provider its full budget regardless of the tighter
+  // Gemini timeout the caller asked for.
   return generateFreeContentSafe({
     ...params,
     timeoutMs: Math.max(params.timeoutMs || 0, FREE_AI_TIMEOUT_MS),
