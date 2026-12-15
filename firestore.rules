@@ -165,7 +165,7 @@ service cloud.firestore {
         isOptionalString(data, 'createdAt', 64);
     }
 
-    function isValidGeminiChat(data, userId) {
+    function isValidAssistantChat(data, userId) {
       return data.keys().hasAll(['userId', 'role', 'content', 'createdAt']) &&
         data.keys().hasOnly(['userId', 'role', 'content', 'createdAt']) &&
         data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
@@ -420,7 +420,7 @@ service cloud.firestore {
           isValidId(userId) &&
           isValidId(messageId) &&
           isOwner(userId) &&
-          isValidGeminiChat(incoming(), userId);
+          isValidAssistantChat(incoming(), userId);
 
         allow update: if false;
 

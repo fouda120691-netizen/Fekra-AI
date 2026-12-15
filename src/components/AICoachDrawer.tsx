@@ -302,7 +302,7 @@ export const AICoachDrawer: React.FC<AICoachDrawerProps> = ({
     const botMsgId = `bot-${Date.now()}`;
     const botTimestamp = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
     try {
-      // Streamed reply: text appears progressively as Gemini generates it.
+      // Streamed reply: text appears progressively as the assistant generates it.
       let placeholderAdded = false;
       const streamed = await streamChat(
         '/api/coach/chat',

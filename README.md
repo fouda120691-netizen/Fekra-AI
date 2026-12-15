@@ -1,20 +1,14 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# فورمة | FORMA — مدربك الذكي للياقة والتغذية
 
-# Run and deploy your AI Studio app
-
-This contains everything you need to run your app locally.
-
-View your app in AI Studio: https://ai.studio/apps/564b43d1-1ea6-4a55-a192-0682231d9cb4
+Arabic RTL fitness & nutrition app with an AI coach (free instant provider, no API key required) and built-in knowledge fallback.
 
 ## Run Locally
 
-**Prerequisites:**  Node.js
-
+**Prerequisites:** Node.js 24
 
 1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
+   `npm install --legacy-peer-deps`
+2. Run the app:
    `npm run dev`
+
+No AI API key is needed: the coach uses a free no-key instant provider (`FREE_AI_*` env vars can override/disable it) with built-in knowledge replies as fallback.

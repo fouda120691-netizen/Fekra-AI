@@ -1,5 +1,5 @@
 /**
- * Topic routing for the FORMA coach + Gemini assistant.
+ * Topic routing for the FORMA coach + FORMA assistant.
  *
  * Pure, dependency-free logic shared by server.ts (prompt building) and
  * unit tests. The goal (per product requirement): every question is

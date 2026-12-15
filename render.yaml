@@ -4,10 +4,11 @@ services:
     runtime: node
     plan: free
     branch: main
-    buildCommand: npm install --legacy-peer-deps && npm run build
+    buildCommand: npm install --legacy-peer-deps --include=dev && npm run build
     startCommand: npm start
+    healthCheckPath: /api/security/status
     envVars:
-      - key: GEMINI_API_KEY
-        sync: false
+      - key: NODE_ENV
+        value: production
       - key: NODE_VERSION
         value: "24"

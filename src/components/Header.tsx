@@ -36,7 +36,7 @@ interface HeaderProps {
   userStats: UserStats;
   onOpenProfile: () => void;
   onOpenCoach: (initialPrompt?: string, title?: string) => void;
-  onOpenGeminiChat: () => void;
+  onOpenAssistantChat: () => void;
   onOpenScienceLab: () => void;
   onOpenSubscription: () => void;
   onOpenAdminDashboard: () => void;
@@ -52,7 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
   userStats,
   onOpenProfile,
   onOpenCoach,
-  onOpenGeminiChat,
+  onOpenAssistantChat,
   onOpenScienceLab,
   onOpenSubscription,
   onOpenAdminDashboard,
@@ -411,19 +411,19 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </button>
 
-            {/* 2. Distinct Gemini AI Chatbot Trigger (Pro & VIP Only) */}
+            {/* 2. Distinct FORMA Assistant Trigger (Pro & VIP Only) */}
             <button
               type="button"
-              onClick={onOpenGeminiChat}
+              onClick={onOpenAssistantChat}
               className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-bold text-[11px] sm:text-sm shadow-[0_4px_18px_rgba(132,204,22,0.32)] transition transform active:scale-95 whitespace-nowrap shrink-0 border border-orange-400/30 cursor-pointer"
               title={
                 effectiveTier === 'free'
-                  ? 'روبوت Gemini متاح لمشتركي باقة Pro الاحترافية و VIP النخبة فقط'
-                  : 'افتح روبوت محادثة Gemini المستقل'
+                  ? 'مساعد فورمة الذكي متاح لمشتركي باقة Pro الاحترافية و VIP النخبة فقط'
+                  : 'افتح مساعد فورمة الذكي'
               }
             >
               <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
-              <span className="hidden sm:inline">روبوت Gemini</span>
+              <span className="hidden sm:inline">مساعد فورمة الذكي</span>
               {effectiveTier === 'free' && (
                 <span className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-black/35 text-amber-200 border border-amber-300/35 text-[9px] font-black">
                   <Lock className="w-2.5 h-2.5" />

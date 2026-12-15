@@ -9,7 +9,7 @@ import { NutritionPage } from './components/NutritionPage';
 import { GymPage } from './components/GymPage';
 import { UserProfileModal } from './components/UserProfileModal';
 import { AICoachDrawer } from './components/AICoachDrawer';
-import { GeminiChatModal } from './components/GeminiChatModal';
+import { AssistantChatModal } from './components/AssistantChatModal';
 import { BioscienceLabModal } from './components/BioscienceLabModal';
 import { SubscriptionModal } from './components/SubscriptionModal';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
@@ -69,8 +69,8 @@ export default function App() {
   const [activeCoachPrompt, setActiveCoachPrompt] = useState<string | undefined>(undefined);
   const [activeCoachPromptTitle, setActiveCoachPromptTitle] = useState<string | undefined>(undefined);
 
-  // Dedicated independent Gemini Chatbot state
-  const [isGeminiChatOpen, setIsGeminiChatOpen] = useState(false);
+  // Dedicated independent FORMA assistant state
+  const [isAssistantChatOpen, setIsAssistantChatOpen] = useState(false);
 
   // Dedicated Bioscience Lab Modal state
   const [isScienceLabOpen, setIsScienceLabOpen] = useState(false);
@@ -96,13 +96,13 @@ export default function App() {
     setIsCoachOpen(true);
   };
 
-  const handleOpenGeminiChat = () => {
+  const handleOpenAssistantChat = () => {
     const access = checkFeatureAccess('ai_chat');
     if (!access.allowed) {
       openSubscriptionWithReason(access.reason);
       return;
     }
-    setIsGeminiChatOpen(true);
+    setIsAssistantChatOpen(true);
   };
 
   const handleOpenScienceLab = () => {
@@ -259,7 +259,7 @@ export default function App() {
         isAdmin={isAdmin}
         onOpenProfile={() => setIsProfileOpen(true)}
         onOpenCoach={(prompt, title) => handleOpenCoach(prompt, title)}
-        onOpenGeminiChat={handleOpenGeminiChat}
+        onOpenAssistantChat={handleOpenAssistantChat}
         onOpenScienceLab={handleOpenScienceLab}
         onOpenSubscription={() => openSubscriptionWithReason()}
         onOpenAdminDashboard={() => setIsAdminDashboardOpen(true)}
@@ -314,22 +314,22 @@ export default function App() {
         </button>
       </div>
 
-      {/* 2. Right Floating Button: روبوت محادثة Gemini المستقل */}
+      {/* 2. Right Floating Button: مساعد فورمة الذكي */}
       <div className="hidden sm:block fixed bottom-5 right-6 z-30">
         <button
           type="button"
-          onClick={handleOpenGeminiChat}
+          onClick={handleOpenAssistantChat}
           className="group relative flex items-center gap-2.5 py-3 px-5 rounded-2xl bg-[#141418] hover:bg-[#1C1917] text-[#F8F7F4] font-bold text-sm shadow-[0_10px_30px_rgba(0,0,0,0.7)] hover:shadow-[0_12px_36px_rgba(132,204,22,0.28)] border border-orange-500/40 hover:border-orange-400/70 transform hover:-translate-y-0.5 active:scale-95 transition-all duration-200 cursor-pointer whitespace-nowrap"
           title={
             effectiveTier === 'free'
-              ? 'روبوت Gemini المستقل متاح لمشتركي باقة Pro و VIP فقط'
-              : 'افتح روبوت محادثة Gemini المستقل'
+              ? 'مساعد فورمة الذكي متاح لمشتركي باقة Pro و VIP فقط'
+              : 'افتح مساعد فورمة الذكي'
           }
         >
           <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center shrink-0">
             <Bot className="w-3.5 h-3.5 text-white" />
           </div>
-          <span>روبوت Gemini المستقل</span>
+          <span>مساعد فورمة الذكي</span>
           {effectiveTier === 'free' && (
             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-500/40 text-[10px] font-black">
               <Lock className="w-2.5 h-2.5" />
@@ -365,12 +365,12 @@ export default function App() {
       <div className="sm:hidden fixed bottom-28 right-4 z-30">
         <button
           type="button"
-          onClick={handleOpenGeminiChat}
-          aria-label="روبوت Gemini المستقل"
+          onClick={handleOpenAssistantChat}
+          aria-label="مساعد فورمة الذكي"
           title={
             effectiveTier === 'free'
-              ? 'روبوت Gemini المستقل متاح لمشتركي باقة Pro و VIP فقط'
-              : 'افتح روبوت محادثة Gemini المستقل'
+              ? 'مساعد فورمة الذكي متاح لمشتركي باقة Pro و VIP فقط'
+              : 'افتح مساعد فورمة الذكي'
           }
           className="relative w-13 h-13 rounded-full bg-[#141418] hover:bg-[#1C1917] text-[#F8F7F4] shadow-[0_10px_28px_rgba(0,0,0,0.7)] border border-orange-500/40 hover:border-orange-400/70 active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center"
         >
@@ -421,7 +421,7 @@ export default function App() {
               <span className="font-black text-[#F8F7F4] tracking-tight">فورمة FORMA — مدرب اللياقة والتغذية الذكي</span>
             </div>
             <p className="text-stone-500">
-              منظم الوجبات المصرية والدايت وموجه تمارين الجيم والمنزل مع قاعدة بيانات Firestore ومحادثة Gemini المستقلة.
+              منظم الوجبات المصرية والدايت وموجه تمارين الجيم والمنزل مع قاعدة بيانات Firestore ومحادثة مساعد فورمة الذكي.
             </p>
           </div>
 
@@ -430,8 +430,8 @@ export default function App() {
               تعديل بياناتك
             </button>
             <span className="text-stone-700">·</span>
-            <button onClick={handleOpenGeminiChat} className="hover:text-orange-400 transition cursor-pointer">
-              روبوت Gemini المستقل
+            <button onClick={handleOpenAssistantChat} className="hover:text-orange-400 transition cursor-pointer">
+              مساعد فورمة الذكي
             </button>
             <span className="text-stone-700">·</span>
             <button onClick={() => openSubscriptionWithReason()} className="hover:text-orange-400 transition cursor-pointer">
@@ -487,12 +487,12 @@ export default function App() {
         }}
       />
 
-      {/* 2. Dedicated Independent Gemini Chatbot Modal (Multi-turn conversational AI) */}
-      <GeminiChatModal
-        isOpen={isGeminiChatOpen}
-        onClose={() => setIsGeminiChatOpen(false)}
+      {/* 2. Dedicated Independent FORMA Assistant Modal (Multi-turn conversational AI) */}
+      <AssistantChatModal
+        isOpen={isAssistantChatOpen}
+        onClose={() => setIsAssistantChatOpen(false)}
         onRequireUpgrade={(reason) => {
-          setIsGeminiChatOpen(false);
+          setIsAssistantChatOpen(false);
           openSubscriptionWithReason(reason);
         }}
       />
@@ -502,7 +502,7 @@ export default function App() {
         isOpen={isScienceLabOpen}
         onClose={() => setIsScienceLabOpen(false)}
         onAskCoach={(prompt, title) => handleOpenCoach(prompt, title || 'استشارة علمية')}
-        onAskGemini={handleOpenGeminiChat}
+        onAskAssistant={handleOpenAssistantChat}
       />
 
       {/* 4. Subscription Plans & Activation Request Modal */}

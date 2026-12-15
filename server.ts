@@ -9,7 +9,6 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import {
   classifyTopic,
   buildSystemPrompt,
@@ -236,7 +235,8 @@ function createApiRateLimiter(maxAuthenticatedPerMin: number, maxGuestPerMin: nu
 }
 
 app.use('/api/coach', createApiRateLimiter(30, 15));
-app.use('/api/gemini', createApiRateLimiter(30, 15));
+app.use('/api/assistant', createApiRateLimiter(30, 15));
+app.use('/api/gemini', createApiRateLimiter(30, 15)); // legacy alias for older APKs
 app.use('/api/science', createApiRateLimiter(45, 20));
 
 app.get('/api/security/status', (req: AuthenticatedRequest, res: Response) => {
@@ -248,163 +248,15 @@ app.get('/api/security/status', (req: AuthenticatedRequest, res: Response) => {
   });
 });
 
-// Initialize Gemini Client
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY || '',
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    },
-  },
-});
-
-// Resilient Gemini Client with Multi-Model Fallback & Quota Protection.
-// Fast Flash-class model first (perceived speed), configurable via env:
-//   GEMINI_CHAT_MODEL     primary chat model (default: gemini-3.1-flash-lite)
-//   GEMINI_FALLBACK_MODEL used when the primary is quota-cooling-down
-const GEMINI_MODELS = [
-  process.env.GEMINI_CHAT_MODEL || 'gemini-3.1-flash-lite',
-  process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash',
-].filter((m, i, arr) => arr.indexOf(m) === i);
-const modelCooldowns: Record<string, number> = {};
-
-function isModelCoolingDown(model: string): boolean {
-  const until = modelCooldowns[model] || 0;
-  return Date.now() < until;
-}
-
-function markModelCooldown(model: string, durationMs: number = 30 * 60 * 1000) {
-  modelCooldowns[model] = Date.now() + durationMs;
-}
-
-async function generateGeminiContentSafe(params: {
-  contents: any;
-  systemInstruction?: string;
-  temperature?: number;
-  timeoutMs?: number;
-}): Promise<{ text: string; model: string } | null> {
-  if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === 'MY_GEMINI_API_KEY') {
-    return null;
-  }
-
-  const { contents, systemInstruction, temperature = 0.7, timeoutMs = 6000 } = params;
-
-  for (const model of GEMINI_MODELS) {
-    if (isModelCoolingDown(model)) {
-      continue;
-    }
-
-    try {
-      const config: any = {};
-      if (systemInstruction) {
-        config.systemInstruction = systemInstruction;
-      }
-      
-      // Eliminate thinking latency: no thinking budget on flash-lite,
-      // lowest thinking level on other Flash models.
-      if (model.includes('flash-lite')) {
-        config.thinkingConfig = { thinkingBudget: 0 };
-      } else {
-        config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
-      }
-      if (temperature !== undefined) {
-        config.temperature = temperature;
-      }
-
-      const callPromise = ai.models.generateContent({
-        model,
-        contents,
-        config,
-      });
-
-      const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Request timed out')), timeoutMs)
-      );
-
-      const response: any = await Promise.race([callPromise, timeoutPromise]);
-      const text = response?.text;
-      if (text && typeof text === 'string' && text.trim().length > 0) {
-        return { text: text.trim(), model };
-      }
-    } catch (err: any) {
-      const errMsg = err?.message || String(err);
-      const isQuota =
-        err?.status === 429 ||
-        errMsg.includes('429') ||
-        errMsg.includes('RESOURCE_EXHAUSTED') ||
-        errMsg.includes('Quota exceeded');
-
-      if (isQuota) {
-        markModelCooldown(model, 30 * 60 * 1000);
-        console.info(`[AI Studio] Model ${model} quota notice, cooling down gracefully.`);
-      } else {
-        console.info(`[AI Studio] Notice on ${model}: ${errMsg.slice(0, 100)}`);
-      }
-    }
-  }
-
-  return null;
-}
-
-/**
- * Streaming variant: yields text chunks as Gemini produces them so the
- * client can render progressively (perceived speed). Returns the model
- * used, or null if no model produced anything (caller falls back).
- */
-async function streamGeminiContentSafe(
-  params: { contents: any; systemInstruction?: string; temperature?: number },
-  onChunk: (text: string) => void
-): Promise<{ text: string; model: string } | null> {
-  if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === 'MY_GEMINI_API_KEY') {
-    return null;
-  }
-  const { contents, systemInstruction, temperature = 0.4 } = params;
-
-  for (const model of GEMINI_MODELS) {
-    if (isModelCoolingDown(model)) continue;
-    try {
-      const config: any = { temperature };
-      if (systemInstruction) config.systemInstruction = systemInstruction;
-      config.thinkingConfig = model.includes('flash-lite')
-        ? { thinkingBudget: 0 }
-        : { thinkingLevel: ThinkingLevel.LOW };
-
-      const stream: any = await ai.models.generateContentStream({ model, contents, config });
-      let full = '';
-      for await (const chunk of stream) {
-        const piece = chunk?.text;
-        if (piece && typeof piece === 'string') {
-          full += piece;
-          onChunk(piece);
-        }
-      }
-      if (full.trim().length > 0) return { text: full.trim(), model };
-    } catch (err: any) {
-      const errMsg = err?.message || String(err);
-      const isQuota =
-        err?.status === 429 ||
-        errMsg.includes('429') ||
-        errMsg.includes('RESOURCE_EXHAUSTED') ||
-        errMsg.includes('Quota exceeded');
-      if (isQuota) markModelCooldown(model, 30 * 60 * 1000);
-      console.info(`[AI Studio] Stream notice on ${model}: ${errMsg.slice(0, 100)}`);
-      // If chunks already reached the client, don't retry on another model
-      // (would duplicate text); surface partial as final via caller check.
-      return null;
-    }
-  }
-  return null;
-}
-
 // ==========================================
-// FREE NO-KEY AI PROVIDER (Kilo AI Gateway)
-// Used when no GEMINI_API_KEY is configured, so the coach can still
-// answer freely, grounded in the same system prompt + knowledge slices.
+// FREE NO-KEY AI PROVIDER (Kilo AI Gateway, instant mode)
+// The coach/assistant engine: answers freely, grounded in the same
+// system prompt + knowledge slices.
 // Anonymous free models, OpenAI-compatible, no key/account/card.
 // Verified Dec 2026: 200 req/hour per IP on free models; prompts on
 // free routes may be logged / used for improvement by upstream
-// providers, so only the same non-identifying grounding already sent
-// to Gemini goes here. Any failure falls back to knowledge replies.
+// providers, so only non-identifying grounding goes here (no email,
+// name, or identifiers). Any failure falls back to knowledge replies.
 // Env overrides: FREE_AI_BASE_URL, FREE_AI_MODEL, FREE_AI_TIMEOUT_MS,
 // FREE_AI_ENABLED=false to disable entirely, FREE_AI_INSTANT=false to
 // re-enable model reasoning (thinking mode).
@@ -417,14 +269,14 @@ const FREE_AI_TIMEOUT_MS = Number(process.env.FREE_AI_TIMEOUT_MS) || 30000;
 // content token (and sometimes returned empty); instant answers directly.
 const FREE_AI_INSTANT = process.env.FREE_AI_INSTANT !== 'false';
 
-function hasGeminiKey(): boolean {
-  return Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY');
-}
-
-/** Convert Gemini-format contents to OpenAI chat messages. */
+/** Convert internal contents (parts format or plain string) to OpenAI chat messages. */
 function toChatMessages(contents: any, systemInstruction?: string): Array<{ role: string; content: string }> {
   const messages: Array<{ role: string; content: string }> = [];
   if (systemInstruction) messages.push({ role: 'system', content: systemInstruction });
+  if (typeof contents === 'string' && contents.trim()) {
+    messages.push({ role: 'user', content: contents });
+    return messages;
+  }
   for (const item of Array.isArray(contents) ? contents : []) {
     const text = (item?.parts || []).map((p: any) => p?.text || '').join('');
     if (!text) continue;
@@ -510,9 +362,8 @@ async function generateFreeContentSafe(params: {
 }
 
 /**
- * Provider chain for chat: Gemini when a key is configured, otherwise
- * (or on Gemini failure) the free no-key provider. Null = caller uses
- * the built-in knowledge fallback reply.
+ * Chat generation: free no-key instant provider only. Null = caller
+ * uses the built-in knowledge fallback reply.
  */
 async function generateChatContentSafe(params: {
   contents: any;
@@ -520,12 +371,6 @@ async function generateChatContentSafe(params: {
   temperature?: number;
   timeoutMs?: number;
 }): Promise<{ text: string; model: string } | null> {
-  if (hasGeminiKey()) {
-    const gemini = await generateGeminiContentSafe(params);
-    if (gemini?.text) return gemini;
-  }
-  // Give the free provider its full budget regardless of the tighter
-  // Gemini timeout the caller asked for.
   return generateFreeContentSafe({
     ...params,
     timeoutMs: Math.max(params.timeoutMs || 0, FREE_AI_TIMEOUT_MS),
@@ -536,17 +381,7 @@ async function streamChatContentSafe(
   params: { contents: any; systemInstruction?: string; temperature?: number },
   onChunk: (text: string) => void
 ): Promise<{ text: string; model: string } | null> {
-  let sentAny = false;
-  const tracking = (chunk: string) => {
-    sentAny = true;
-    onChunk(chunk);
-  };
-  if (hasGeminiKey()) {
-    const gemini = await streamGeminiContentSafe(params, tracking);
-    if (gemini?.text) return gemini;
-    if (sentAny) return null; // partial already sent; don't duplicate
-  }
-  return streamFreeContentSafe(params, tracking);
+  return streamFreeContentSafe(params, onChunk);
 }
 
 // ==========================================
@@ -1535,7 +1370,7 @@ app.post('/api/coach/suggest-egyptian-dish', async (req: Request, res: Response)
     const alternativesList = EGYPTIAN_ALTERNATIVES_MAP[catKey] || EGYPTIAN_ALTERNATIVES_MAP.lunch;
     const selectedDish = alternativesList[Math.floor(Math.random() * alternativesList.length)];
 
-    // Try Gemini if available to generate customized twist, otherwise return pristine structured response
+    // Try the instant AI provider for a customized twist, otherwise return pristine structured response
     let dishText = `🍲 ${selectedDish.name}
 • تصنيف السعرات: ${selectedDish.tier} (~${selectedDish.calories} سعرة)
 • الماكروز الدقيقة: بروتين ${selectedDish.protein}g | نشويات ${selectedDish.carbs}g | دهون ${selectedDish.fats}g
@@ -1554,7 +1389,7 @@ app.post('/api/coach/suggest-egyptian-dish', async (req: Request, res: Response)
 طريقة التحضير: ...
 لماذا تناسب الدايت: ...`;
 
-      const aiResult = await generateGeminiContentSafe({
+      const aiResult = await generateChatContentSafe({
         contents: aiPrompt,
         systemInstruction: SYSTEM_INSTRUCTION,
         temperature: 0.7,
@@ -1577,7 +1412,7 @@ app.post('/api/coach/suggest-egyptian-dish', async (req: Request, res: Response)
       source: 'curated-egyptian-vault'
     });
   } catch (err: any) {
-    console.info('[AI Studio] Notice in /api/coach/suggest-egyptian-dish:', err?.message || err);
+    console.info('[FORMA] Notice in /api/coach/suggest-egyptian-dish:', err?.message || err);
     return res.json({
       success: true,
       category: 'lunch',
@@ -1602,7 +1437,7 @@ app.post('/api/coach/run-prompt', async (req: Request, res: Response) => {
       (typeof customPrompt === 'string' && customPrompt.trim()) ||
       (num >= 1 && num <= 10 ? buildPromptText(num, safeUserData) : 'استشارة كوتش فورمة FORMA');
 
-    const aiResult = await generateGeminiContentSafe({
+    const aiResult = await generateChatContentSafe({
       contents: promptToRun,
       systemInstruction: SYSTEM_INSTRUCTION,
       temperature: 0.7,
@@ -1636,7 +1471,7 @@ app.post('/api/coach/run-prompt', async (req: Request, res: Response) => {
       source: 'offline-coach',
     });
   } catch (err: any) {
-    console.info('[AI Studio] Notice in /api/coach/run-prompt:', err?.message || err);
+    console.info('[FORMA] Notice in /api/coach/run-prompt:', err?.message || err);
     const { reply } = generateRichCoachAnswer(req.body?.customPrompt || '', req.body?.userData || {});
     return res.json({
       success: true,
@@ -1742,7 +1577,7 @@ app.post('/api/coach/chat', async (req: Request, res: Response) => {
     const fb = offlineFallback();
     return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, topics: classification.topics, source: fb.source });
   } catch (err: any) {
-    console.info('[AI Studio] Notice in /api/coach/chat:', err?.message || err);
+    console.info('[FORMA] Notice in /api/coach/chat:', err?.message || err);
     if (wantStream && res.headersSent) {
       const fb = offlineFallback();
       sseSend(res, { type: 'done', reply: fb.reply, domain: domainTag, topic: classification.topic, source: 'offline-safe' });
@@ -1754,22 +1589,22 @@ app.post('/api/coach/chat', async (req: Request, res: Response) => {
 });
 
 // ==========================================
-// DEDICATED GEMINI AI CHATBOT (INDEPENDENT) - WITH BIOSCIENCE SKILLS
+// DEDICATED FORMA AI ASSISTANT (INDEPENDENT) - WITH BIOSCIENCE SKILLS
 // ==========================================
-const GEMINI_BOT_SYSTEM_INSTRUCTION = `
-أنت "روبوت محادثة Gemini العلمي الذكي" (Gemini Bioscience & Sports Science Assistant) - باحث ومساعد خبير ومستقل تماماً عن كوتش فورمة FORMA.
-تم تدريبك وتزويدك بمهارات العلوم الحيوية (Google DeepMind Science Skills):
+const ASSISTANT_SYSTEM_INSTRUCTION = `
+أنت "مساعد فورمة الذكي" (FORMA Bioscience & Sports Science Assistant) - باحث ومساعد خبير ومستقل تماماً عن كوتش فورمة FORMA.
+تم تزويدك بمهارات العلوم الحيوية:
 1. أسلوبك: سريع ومباشر، دقيق وعلمي. أجب دائماً بإيجاز في 3 إلى 5 نقاط سريعة وواضحة ومباشرة دون مقدمات فلسفية طويلة لتوفير وقت المستخدم.
 2. الكيمياء الحيوية للمكملات الرياضية (PubChem): تعرف الصيغ الجزيئية وآليات عمل الجزيئات (كرياتين، كافيين، بيتا ألانين، سيترولين).
 3. فسيولوجيا التمرين والبيولوجيا الجزيئية: مسارات تخليق البروتين العضلي (mTORC1 vs AMPK)، واستجابة الأنسولين، وهرمون النمو GH أثناء النوم، وتوازن الكهارل.
 4. التنسيق: نقاط مركزة واضحة ومباشرة ورموز تعبيرية علمية ملائمة.
 `;
 
-function generateSmartGeminiFallback(query: string): string {
+function generateSmartAssistantFallback(query: string): string {
   const q = query.toLowerCase().trim();
 
   if (/^(ازيك|مرحبا|سلام|أهلا|اهلا|هاي|صباح|مساء|مين انت)/i.test(q)) {
-    return `🧬 **أهلاً بك! أنا روبوت Gemini العلمي الذكي.**
+    return `🧬 **أهلاً بك! أنا مساعد فورمة الذكي.**
 • باحث ومساعد متخصص في الفسيولوجيا الرياضية والكيمياء الحيوية للمكملات والتغذية الجزيئية.
 • يمكنك سؤالي عن أي تمرين، جدول تدريبي، مكمل غذائي، أو تفسير بيولوجي لاستجابة جسمك.
 • كيف يمكنني إفادتك اليوم؟`;
@@ -1815,14 +1650,14 @@ function generateSmartGeminiFallback(query: string): string {
     return `🧬 **إجابة علمية موثقة من مساعد فورمة:**\n\n${evidence}`;
   }
 
-  return `🧬 **التحليل العلمي المباشر من روبوت Gemini:**
+  return `🧬 **التحليل العلمي المباشر من مساعد فورمة الذكي:**
 بناءً على استفسارك: "${query}"
 • **الأساس البيولوجي:** ترتبط استجابة الجسم الخلوية بتوازن مسارات تخليق البروتين العضلي (mTORC1) مقابل كفاءة إنتاج الطاقة من الـ ATP والجليكوجين.
 • **التوصية التطبيقية:** تنظيم التغذية المتوازنة، التدرج في الأحمال الرياضية، ومنح الجسم وقتاً كافياً للاستشفاء يحقق أفضل نتائج مستدامة.
 • إذا أردت تفصيلاً في زاوية معينة (تمرين، دايت، أو مكمل)، تفضل بالسؤال مباشرة!`;
 }
 
-app.post('/api/gemini/chat', async (req: Request, res: Response) => {
+const assistantChatHandler = async (req: Request, res: Response) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const rawMessage = body.message;
   const rawHistory = Array.isArray(body.history) ? body.history : [];
@@ -1863,7 +1698,7 @@ app.post('/api/gemini/chat', async (req: Request, res: Response) => {
     if (classification.topic === 'offtopic') {
       return { reply: OFFTOPIC_REDIRECT_AR, source: 'topic-redirect' };
     }
-    return { reply: generateSmartGeminiFallback(message), source: 'gemini-fast-bioscience' };
+    return { reply: generateSmartAssistantFallback(message), source: 'assistant-fast-bioscience' };
   };
 
   // Off-topic: redirect immediately, never call an AI provider.
@@ -1913,17 +1748,19 @@ app.post('/api/gemini/chat', async (req: Request, res: Response) => {
     const fb = offlineFallback();
     return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, topics: classification.topics, source: fb.source });
   } catch (error: any) {
-    console.info('[AI Studio] Notice in /api/gemini/chat:', error?.message || error);
+    console.info('[FORMA] Notice in /api/assistant/chat:', error?.message || error);
     if (wantStream && res.headersSent) {
       const fb = offlineFallback();
-      sseSend(res, { type: 'done', reply: fb.reply, domain: domainTag, topic: classification.topic, source: 'gemini-offline-safe' });
+      sseSend(res, { type: 'done', reply: fb.reply, domain: domainTag, topic: classification.topic, source: 'assistant-offline-safe' });
       return res.end();
     }
     const fb = offlineFallback();
-    return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, source: 'gemini-offline-safe' });
+    return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, source: 'assistant-offline-safe' });
   }
-});
-
+};
+app.post('/api/assistant/chat', assistantChatHandler);
+// Legacy alias: older installed APKs still call this path.
+app.post('/api/gemini/chat', assistantChatHandler);
 
 // ==========================================
 // BIOSCIENCE SKILLS API ROUTES (PUBCHEM & PUBMED)
@@ -2298,7 +2135,7 @@ function normalizeVercelRequestUrl(req: Request): void {
     if (!pathname.startsWith('/api/')) pathname = '/api' + pathname;
   } else if (
     !pathname.startsWith('/api/') &&
-    /^\/(security|coach|gemini|science)\//.test(pathname)
+    /^\/(security|coach|assistant|gemini|science)\//.test(pathname)
   ) {
     // Function mount stripped the /api prefix; restore it.
     pathname = '/api' + pathname;

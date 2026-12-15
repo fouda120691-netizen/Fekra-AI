@@ -26,7 +26,7 @@ interface BioscienceLabModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAskCoach: (prompt: string, title?: string) => void;
-  onAskGemini: (prompt: string) => void;
+  onAskAssistant: (prompt: string) => void;
 }
 
 interface CompoundData {
@@ -74,7 +74,7 @@ export const BioscienceLabModal: React.FC<BioscienceLabModalProps> = ({
   isOpen,
   onClose,
   onAskCoach,
-  onAskGemini,
+  onAskAssistant,
 }) => {
   const [activeTab, setActiveTab] = useState<'compounds' | 'pubmed' | 'pathways'>('compounds');
 
@@ -403,14 +403,14 @@ export const BioscienceLabModal: React.FC<BioscienceLabModalProps> = ({
                       type="button"
                       onClick={() => {
                         onClose();
-                        onAskGemini(
+                        onAskAssistant(
                           `قدم لي تحليلاً بيوكيميائياً معمقاً لمركب ${compoundData.enName} (PubChem CID: ${compoundData.cid}) وتأثيره على الأداء الرياضي ومستقبلات الخلايا.`
                         );
                       }}
                       className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#16161B] hover:bg-[#221916] text-orange-300 border border-orange-500/35 hover:border-orange-400/60 text-xs font-bold transition cursor-pointer"
                     >
                       <Bot className="w-3.5 h-3.5" />
-                      <span>روبوت Gemini 🤖</span>
+                      <span>مساعد فورمة الذكي 🤖</span>
                     </button>
                   </div>
                 </div>

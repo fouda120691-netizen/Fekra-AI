@@ -95,9 +95,9 @@
       },
       "required": ["userId", "date", "exerciseName", "weightKg", "reps", "sets"]
     },
-    "geminiChatMessage": {
-      "title": "Gemini Chatbot Message",
-      "description": "Persistent multi-turn conversation messages with the dedicated Gemini assistant.",
+    "assistantChatMessage": {
+      "title": "FORMA Assistant Message",
+      "description": "Persistent multi-turn conversation messages with the dedicated FORMA assistant.",
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
@@ -182,8 +182,8 @@
       "description": "Progressive overload workout logs per user."
     },
     "/users/{userId}/geminiChat/{messageId}": {
-      "schema": { "$ref": "#/entities/geminiChatMessage" },
-      "description": "Dedicated Gemini chatbot history per user."
+      "schema": { "$ref": "#/entities/assistantChatMessage" },
+      "description": "Dedicated FORMA assistant history per user."
     },
     "/subscriptionRequests/{requestId}": {
       "schema": { "$ref": "#/entities/subscriptionRequest" },

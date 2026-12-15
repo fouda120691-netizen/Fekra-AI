@@ -52,7 +52,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTier, SubscriptionPlanConfig
       'مؤقت الراحة التفاعلي وتحديات الأسبوع الرياضية',
     ],
     limitsAr: [
-      'أدوات الذكاء الاصطناعي (كوتش فورمة FORMA وروبوت Gemini) لباقتي Pro و VIP فقط',
+      'أدوات الذكاء الاصطناعي (كوتش فورمة FORMA ومساعد فورمة الذكي) لباقتي Pro و VIP فقط',
       'خزنة الـ 10 أوامر الكاملة والبدائل 3–5 لباقة Pro',
       'سجل تطور الأوزان والقوة (1RM) لباقة Pro',
       'مختبر العلوم الحيوية (PubChem & PubMed) لباقة VIP',
@@ -68,7 +68,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTier, SubscriptionPlanConfig
     badgeText: 'الأكثر اختياراً',
     highlighted: true,
     featuresAr: [
-      'محادثات غير محدودة مع كوتش فورمة FORMA وروبوت Gemini',
+      'محادثات غير محدودة مع كوتش فورمة FORMA ومساعد فورمة الذكي',
       'خزنة الـ 10 أوامر الاحترافية كاملة للدايت والتمارين',
       'جميع بدائل الوجبات المصرية الـ 5 في كل قسم',
       'تحليلات تطور الأوزان والقوة الأسبوعية المتقدمة',
@@ -359,7 +359,7 @@ export function canAccessFeature(
       effectiveTier: 'free',
       requiredTier: 'pro',
       remainingFreeQuota: 0,
-      reason: 'أدوات الذكاء الاصطناعي (كوتش فورمة FORMA وروبوت Gemini) متاحة لمشتركي باقة Pro الاحترافية و VIP النخبة فقط.',
+      reason: 'أدوات الذكاء الاصطناعي (كوتش فورمة FORMA ومساعد فورمة الذكي) متاحة لمشتركي باقة Pro الاحترافية و VIP النخبة فقط.',
     };
   }
 

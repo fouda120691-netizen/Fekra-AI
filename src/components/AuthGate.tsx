@@ -136,7 +136,7 @@ export const AuthGate: React.FC = () => {
           </h1>
 
           <p className="text-stone-400 text-sm sm:text-base leading-relaxed max-w-xl mx-auto lg:mx-0">
-            سجّل دخولك لحفظ بياناتك الصحية وسعراتك وجداول تمارينك ومحادثاتك في السحابة مع محرك الذكاء الاصطناعي فورمة FORMA وروبوت محادثة Gemini المستقل.
+            سجّل دخولك لحفظ بياناتك الصحية وسعراتك وجداول تمارينك ومحادثاتك في السحابة مع محرك الذكاء الاصطناعي فورمة FORMA ومساعد فورمة الذكي.
           </p>
 
           {/* Core Feature Pillars */}
@@ -176,7 +176,7 @@ export const AuthGate: React.FC = () => {
                 <Bot className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-[#F8F7F4]">روبوت Gemini المستقل</h4>
+                <h4 className="text-sm font-bold text-[#F8F7F4]">مساعد فورمة الذكي</h4>
                 <p className="text-xs text-stone-400 mt-0.5">محادثة علمية ورياضية سريعة ومستقلة تماماً</p>
               </div>
             </div>
