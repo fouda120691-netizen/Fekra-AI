@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Photorealistic people-training imagery, matched to context (home vs gym)
-// and to each specific exercise. Generated via Pollinations Classic (free).
+// Real stock photography of people training, matched to context (home vs
+// gym) and to each specific exercise. Sources recorded in
+// ~/workspace/fekra-ai/fixes/imagery2-provenance.json (mostly Pexels).
 import heroGym from '../assets/images/hero-gym-people.jpg';
 import heroHome from '../assets/images/hero-home-people.jpg';
 

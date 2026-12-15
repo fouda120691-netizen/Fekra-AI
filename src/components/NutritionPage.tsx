@@ -52,6 +52,7 @@ import {
 } from '../utils/subscription';
 import { RamadanModeToggle } from './RamadanModeToggle';
 import { useRamadanMode } from '../utils/ramadan-mode';
+import { MEAL_HERO_IMAGES, SUHOOR_HERO_IMAGE, FOOD_ITEM_IMAGES } from './foodImages';
 
 interface NutritionPageProps {
   userStats: UserStats;
@@ -471,6 +472,21 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
                 </button>
               );
             })}
+          </div>
+
+          {/* Meal category hero photo */}
+          <div className="relative rounded-3xl overflow-hidden border border-white/[0.08] shadow-xl">
+            <img
+              src={ramadanMode && selectedMealCategory === 'breakfast' ? SUHOOR_HERO_IMAGE : MEAL_HERO_IMAGES[selectedMealCategory]}
+              alt={getMealCategoryArabic()}
+              className="w-full h-44 sm:h-56 object-cover"
+              loading="lazy"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+            <div className="absolute bottom-3 right-4 text-white">
+              <div className="text-base sm:text-lg font-black drop-shadow">{getMealCategoryArabic()}</div>
+              <div className="text-[11px] font-bold text-white/85 drop-shadow">أطباق صحية واقعية من مطبخك المصري</div>
+            </div>
           </div>
 
           {/* Interactive Banner: 5 بدائل مصرية واقتراح فوري */}
@@ -900,8 +916,15 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
               {currentOptions.map((food, idx) => (
                 <div
                   key={food.id}
-                  className="p-5 rounded-2xl bg-[#111114] border border-white/[0.08] hover:border-orange-500/40 transition duration-300 shadow-md flex flex-col justify-between group"
+                  className="rounded-2xl bg-[#111114] border border-white/[0.08] hover:border-orange-500/40 transition duration-300 shadow-md flex flex-col justify-between group overflow-hidden"
                 >
+                  <img
+                    src={FOOD_ITEM_IMAGES[food.id] || MEAL_HERO_IMAGES[selectedMealCategory]}
+                    alt={food.name}
+                    className="w-full h-32 object-cover"
+                    loading="lazy"
+                  />
+                  <div className="p-5 flex flex-col justify-between flex-1">
                   <div>
                     {/* Header */}
                     <div className="flex items-start justify-between gap-2 mb-2">
@@ -954,6 +977,7 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
                       </button>
                     </div>
                   )}
+                  </div>
                 </div>
               ))}
             </div>
