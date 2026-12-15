@@ -397,6 +397,152 @@ async function streamGeminiContentSafe(
 }
 
 // ==========================================
+// FREE NO-KEY AI PROVIDER (Kilo AI Gateway)
+// Used when no GEMINI_API_KEY is configured, so the coach can still
+// answer freely, grounded in the same system prompt + knowledge slices.
+// Anonymous free models, OpenAI-compatible, no key/account/card.
+// Verified Dec 2026: 200 req/hour per IP on free models; prompts on
+// free routes may be logged / used for improvement by upstream
+// providers, so only the same non-identifying grounding already sent
+// to Gemini goes here. Any failure falls back to knowledge replies.
+// Env overrides: FREE_AI_BASE_URL, FREE_AI_MODEL, FREE_AI_TIMEOUT_MS,
+// FREE_AI_ENABLED=false to disable entirely.
+// ==========================================
+const FREE_AI_BASE_URL = (process.env.FREE_AI_BASE_URL || 'https://ai-gateway.kilo.ai/api/v1').replace(/\/+$/, '');
+const FREE_AI_MODEL = process.env.FREE_AI_MODEL || 'nvidia/nemotron-3.5-lightning:free';
+const FREE_AI_TIMEOUT_MS = Number(process.env.FREE_AI_TIMEOUT_MS) || 45000;
+
+function hasGeminiKey(): boolean {
+  return Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY');
+}
+
+/** Convert Gemini-format contents to OpenAI chat messages. */
+function toChatMessages(contents: any, systemInstruction?: string): Array<{ role: string; content: string }> {
+  const messages: Array<{ role: string; content: string }> = [];
+  if (systemInstruction) messages.push({ role: 'system', content: systemInstruction });
+  for (const item of Array.isArray(contents) ? contents : []) {
+    const text = (item?.parts || []).map((p: any) => p?.text || '').join('');
+    if (!text) continue;
+    messages.push({ role: item.role === 'model' || item.role === 'assistant' ? 'assistant' : 'user', content: text });
+  }
+  return messages;
+}
+
+/**
+ * Stream a reply from the free no-key provider, forwarding only content
+ * deltas (reasoning deltas are dropped). Returns full text + model, or
+ * null on timeout/error/empty so the caller can use knowledge fallback.
+ */
+async function streamFreeContentSafe(
+  params: { contents: any; systemInstruction?: string; temperature?: number; timeoutMs?: number },
+  onChunk: (text: string) => void
+): Promise<{ text: string; model: string } | null> {
+  if (process.env.FREE_AI_ENABLED === 'false') return null;
+  const { contents, systemInstruction, temperature = 0.4, timeoutMs = FREE_AI_TIMEOUT_MS } = params;
+  try {
+    const response = await fetch(`${FREE_AI_BASE_URL}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: FREE_AI_MODEL,
+        messages: toChatMessages(contents, systemInstruction),
+        temperature,
+        // Free model spends ~550 tokens reasoning before answering.
+        max_tokens: 3000,
+        stream: true,
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok || !response.body) {
+      console.info(`[FORMA] Free AI provider notice: HTTP ${response.status}`);
+      return null;
+    }
+    const reader = (response.body as any).getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let full = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) continue;
+        const data = trimmed.slice(5).trim();
+        if (!data || data === '[DONE]') continue;
+        try {
+          const piece = JSON.parse(data)?.choices?.[0]?.delta?.content;
+          if (piece && typeof piece === 'string') {
+            full += piece;
+            onChunk(piece);
+          }
+        } catch {
+          // Ignore malformed SSE lines; final text check decides.
+        }
+      }
+    }
+    if (full.trim().length > 0) return { text: full.trim(), model: `free:${FREE_AI_MODEL}` };
+    console.info('[FORMA] Free AI provider notice: empty reply');
+    return null;
+  } catch (err: any) {
+    console.info(`[FORMA] Free AI provider notice: ${(err?.message || String(err)).slice(0, 120)}`);
+    return null;
+  }
+}
+
+/** Non-streaming free-provider reply (collects the stream). */
+async function generateFreeContentSafe(params: {
+  contents: any;
+  systemInstruction?: string;
+  temperature?: number;
+  timeoutMs?: number;
+}): Promise<{ text: string; model: string } | null> {
+  return streamFreeContentSafe(params, () => {});
+}
+
+/**
+ * Provider chain for chat: Gemini when a key is configured, otherwise
+ * (or on Gemini failure) the free no-key provider. Null = caller uses
+ * the built-in knowledge fallback reply.
+ */
+async function generateChatContentSafe(params: {
+  contents: any;
+  systemInstruction?: string;
+  temperature?: number;
+  timeoutMs?: number;
+}): Promise<{ text: string; model: string } | null> {
+  if (hasGeminiKey()) {
+    const gemini = await generateGeminiContentSafe(params);
+    if (gemini?.text) return gemini;
+  }
+  // Free model reasons before answering; give it its full budget
+  // regardless of the tighter Gemini timeout the caller asked for.
+  return generateFreeContentSafe({
+    ...params,
+    timeoutMs: Math.max(params.timeoutMs || 0, FREE_AI_TIMEOUT_MS),
+  });
+}
+
+async function streamChatContentSafe(
+  params: { contents: any; systemInstruction?: string; temperature?: number },
+  onChunk: (text: string) => void
+): Promise<{ text: string; model: string } | null> {
+  let sentAny = false;
+  const tracking = (chunk: string) => {
+    sentAny = true;
+    onChunk(chunk);
+  };
+  if (hasGeminiKey()) {
+    const gemini = await streamGeminiContentSafe(params, tracking);
+    if (gemini?.text) return gemini;
+    if (sentAny) return null; // partial already sent; don't duplicate
+  }
+  return streamFreeContentSafe(params, tracking);
+}
+
+// ==========================================
 // KNOWLEDGE GROUNDING FROM APP DATA
 // Compact summaries of what FORMA actually offers, injected per topic so
 // answers reference real exercises/meals instead of inventing them.
@@ -1542,12 +1688,24 @@ app.post('/api/coach/chat', async (req: Request, res: Response) => {
     return { reply: rich.reply, source: 'domain-coach' };
   };
 
+  // Off-topic: redirect immediately, never call an AI provider.
+  if (classification.topic === 'offtopic') {
+    const fb = offlineFallback();
+    if (wantStream) {
+      startSse(res);
+      sseSend(res, { type: 'meta', domain: domainTag, topic: classification.topic, topics: classification.topics });
+      sseSend(res, { type: 'done', reply: fb.reply, domain: domainTag, topic: classification.topic, source: fb.source });
+      return res.end();
+    }
+    return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, topics: classification.topics, source: fb.source });
+  }
+
   try {
     if (wantStream) {
       startSse(res);
       sseSend(res, { type: 'meta', domain: domainTag, topic: classification.topic, topics: classification.topics });
       let sentAny = false;
-      const streamed = await streamGeminiContentSafe(
+      const streamed = await streamChatContentSafe(
         { contents, systemInstruction, temperature: 0.4 },
         (chunk) => {
           sentAny = true;
@@ -1565,7 +1723,7 @@ app.post('/api/coach/chat', async (req: Request, res: Response) => {
       return res.end();
     }
 
-    const aiResult = await generateGeminiContentSafe({
+    const aiResult = await generateChatContentSafe({
       contents,
       systemInstruction,
       temperature: 0.4,
@@ -1701,12 +1859,24 @@ app.post('/api/gemini/chat', async (req: Request, res: Response) => {
     return { reply: generateSmartGeminiFallback(message), source: 'gemini-fast-bioscience' };
   };
 
+  // Off-topic: redirect immediately, never call an AI provider.
+  if (classification.topic === 'offtopic') {
+    const fb = offlineFallback();
+    if (wantStream) {
+      startSse(res);
+      sseSend(res, { type: 'meta', domain: domainTag, topic: classification.topic, topics: classification.topics });
+      sseSend(res, { type: 'done', reply: fb.reply, domain: domainTag, topic: classification.topic, source: fb.source });
+      return res.end();
+    }
+    return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, topics: classification.topics, source: fb.source });
+  }
+
   try {
     if (wantStream) {
       startSse(res);
       sseSend(res, { type: 'meta', domain: domainTag, topic: classification.topic, topics: classification.topics });
       let sentAny = false;
-      const streamed = await streamGeminiContentSafe(
+      const streamed = await streamChatContentSafe(
         { contents, systemInstruction, temperature: 0.4 },
         (chunk) => {
           sentAny = true;
@@ -1724,7 +1894,7 @@ app.post('/api/gemini/chat', async (req: Request, res: Response) => {
       return res.end();
     }
 
-    const aiResult = await generateGeminiContentSafe({
+    const aiResult = await generateChatContentSafe({
       contents,
       systemInstruction,
       temperature: 0.4,
