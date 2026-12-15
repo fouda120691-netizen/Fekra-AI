@@ -10,6 +10,20 @@ import fs from 'fs';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import {
+  classifyTopic,
+  buildSystemPrompt,
+  TOPIC_LABELS_AR,
+  OFFTOPIC_REDIRECT_AR,
+  type CoachTopic,
+} from './src/lib/coach-routing';
+import { ALL_EXERCISES } from './src/data/exercises-data';
+import {
+  BREAKFAST_OPTIONS,
+  LUNCH_OPTIONS,
+  DINNER_OPTIONS,
+  SNACK_OPTIONS,
+} from './src/data/nutrition-data';
 
 dotenv.config();
 
@@ -210,12 +224,15 @@ const ai = new GoogleGenAI({
   },
 });
 
-// Resilient Gemini Client with Multi-Model Fallback & Quota Protection
-const GEMINI_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.8-flash'];
-// Mark known depleted models into cooldown to avoid 429 flood
-const modelCooldowns: Record<string, number> = {
-  'gemini-3.8-flash': Date.now() + 12 * 60 * 60 * 1000,
-};
+// Resilient Gemini Client with Multi-Model Fallback & Quota Protection.
+// Fast Flash-class model first (perceived speed), configurable via env:
+//   GEMINI_CHAT_MODEL     primary chat model (default: gemini-3.1-flash-lite)
+//   GEMINI_FALLBACK_MODEL used when the primary is quota-cooling-down
+const GEMINI_MODELS = [
+  process.env.GEMINI_CHAT_MODEL || 'gemini-3.1-flash-lite',
+  process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash',
+].filter((m, i, arr) => arr.indexOf(m) === i);
+const modelCooldowns: Record<string, number> = {};
 
 function isModelCoolingDown(model: string): boolean {
   const until = modelCooldowns[model] || 0;
@@ -249,14 +266,15 @@ async function generateGeminiContentSafe(params: {
         config.systemInstruction = systemInstruction;
       }
       
-      // Eliminate thinking latency: use ThinkingLevel.LOW for flash or thinkingBudget: 0 for flash-lite
-      if (model === 'gemini-3.8-flash') {
-        config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
-      } else if (model === 'gemini-3.1-flash-lite') {
+      // Eliminate thinking latency: no thinking budget on flash-lite,
+      // lowest thinking level on other Flash models.
+      if (model.includes('flash-lite')) {
         config.thinkingConfig = { thinkingBudget: 0 };
-        if (temperature !== undefined) {
-          config.temperature = temperature;
-        }
+      } else {
+        config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+      }
+      if (temperature !== undefined) {
+        config.temperature = temperature;
       }
 
       const callPromise = ai.models.generateContent({
@@ -292,6 +310,112 @@ async function generateGeminiContentSafe(params: {
   }
 
   return null;
+}
+
+/**
+ * Streaming variant: yields text chunks as Gemini produces them so the
+ * client can render progressively (perceived speed). Returns the model
+ * used, or null if no model produced anything (caller falls back).
+ */
+async function streamGeminiContentSafe(
+  params: { contents: any; systemInstruction?: string; temperature?: number },
+  onChunk: (text: string) => void
+): Promise<{ text: string; model: string } | null> {
+  if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  const { contents, systemInstruction, temperature = 0.4 } = params;
+
+  for (const model of GEMINI_MODELS) {
+    if (isModelCoolingDown(model)) continue;
+    try {
+      const config: any = { temperature };
+      if (systemInstruction) config.systemInstruction = systemInstruction;
+      config.thinkingConfig = model.includes('flash-lite')
+        ? { thinkingBudget: 0 }
+        : { thinkingLevel: ThinkingLevel.LOW };
+
+      const stream: any = await ai.models.generateContentStream({ model, contents, config });
+      let full = '';
+      for await (const chunk of stream) {
+        const piece = chunk?.text;
+        if (piece && typeof piece === 'string') {
+          full += piece;
+          onChunk(piece);
+        }
+      }
+      if (full.trim().length > 0) return { text: full.trim(), model };
+    } catch (err: any) {
+      const errMsg = err?.message || String(err);
+      const isQuota =
+        err?.status === 429 ||
+        errMsg.includes('429') ||
+        errMsg.includes('RESOURCE_EXHAUSTED') ||
+        errMsg.includes('Quota exceeded');
+      if (isQuota) markModelCooldown(model, 30 * 60 * 1000);
+      console.info(`[AI Studio] Stream notice on ${model}: ${errMsg.slice(0, 100)}`);
+      // If chunks already reached the client, don't retry on another model
+      // (would duplicate text); surface partial as final via caller check.
+      return null;
+    }
+  }
+  return null;
+}
+
+// ==========================================
+// KNOWLEDGE GROUNDING FROM APP DATA
+// Compact summaries of what FORMA actually offers, injected per topic so
+// answers reference real exercises/meals instead of inventing them.
+// ==========================================
+function exerciseKnowledge(): string {
+  const line = (e: (typeof ALL_EXERCISES)[number]) =>
+    `- ${e.nameAr} (${e.category === 'gym' ? 'جيم' : 'بيت'}، ${e.muscleGroup}، ${e.equipment}، ${e.sets} × ${e.reps}، راحة ${e.restSeconds}ث)`;
+  return `مكتبة تمارين فورمة (${ALL_EXERCISES.length} تمرين):\n${ALL_EXERCISES.map(line).join('\n')}`;
+}
+
+function nutritionKnowledge(): string {
+  const section = (title: string, items: typeof BREAKFAST_OPTIONS) =>
+    `${title}:\n${items.map((i) => `- ${i.name} (${i.portion}) ≈ ${i.calories} سعرة، بروتين ${i.protein}جم`).join('\n')}`;
+  return [
+    'وجبات فورمة الصحية (أكل مصري):',
+    section('فطار', BREAKFAST_OPTIONS),
+    section('غدا', LUNCH_OPTIONS),
+    section('عشا', DINNER_OPTIONS),
+    section('سناك', SNACK_OPTIONS),
+  ].join('\n');
+}
+
+function knowledgeForTopics(topics: CoachTopic[]): string | undefined {
+  const parts: string[] = [];
+  if (topics.includes('training')) parts.push(exerciseKnowledge());
+  if (topics.includes('nutrition')) parts.push(nutritionKnowledge());
+  return parts.length ? parts.join('\n\n') : undefined;
+}
+
+function userSummaryFrom(userData: any): string | undefined {
+  if (!userData || typeof userData !== 'object') return undefined;
+  const bits: string[] = [];
+  if (userData.age) bits.push(`السن: ${userData.age} سنة`);
+  if (userData.weight) bits.push(`الوزن: ${userData.weight} كجم`);
+  if (userData.height) bits.push(`الطول: ${userData.height} سم`);
+  if (userData.goal) bits.push(`الهدف: ${userData.goal}`);
+  if (userData.location) bits.push(`مكان التمرين: ${userData.location}`);
+  if (userData.days) bits.push(`أيام التمرين أسبوعياً: ${userData.days}`);
+  if (userData.budget) bits.push(`ميزانية الأكل الأسبوعية: ~${userData.budget} جنيه`);
+  if (userData.waterLiters !== undefined) bits.push(`مياه النهاردة: ${userData.waterLiters} لتر`);
+  if (userData.sleepHours !== undefined) bits.push(`نوم امبارح: ${userData.sleepHours} ساعات`);
+  return bits.length ? bits.join('، ') : undefined;
+}
+
+/** SSE helpers for streamed chat replies. */
+function startSse(res: Response) {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+}
+function sseSend(res: Response, payload: Record<string, any>) {
+  res.write(`data: ${JSON.stringify(payload)}\n\n`);
 }
 
 const SYSTEM_INSTRUCTION = `
@@ -1287,91 +1411,97 @@ app.post('/api/coach/run-prompt', async (req: Request, res: Response) => {
   }
 });
 
-// API: Chat with فورمة FORMA
+// API: Chat with فورمة FORMA — topic-routed coach.
+// Every message is classified (training / nutrition / recovery / app /
+// health / off-topic / mixed) and answered inside its own topic, grounded
+// in the app's real exercise/meal data and the user's profile. Supports
+// SSE streaming when the client sends { stream: true }.
 app.post('/api/coach/chat', async (req: Request, res: Response) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const rawMessage = body.message;
+  const rawHistory = Array.isArray(body.history) ? body.history : [];
+  const userData = body.userData && typeof body.userData === 'object' && !Array.isArray(body.userData) ? body.userData : {};
+  const wantStream = body.stream === true;
+
+  if (typeof rawMessage !== 'string' || !rawMessage.trim()) {
+    return res.status(400).json({ success: false, error: 'الرسالة مطلوبة' });
+  }
+  if (rawMessage.length > 2000) {
+    return res.status(400).json({ success: false, error: 'الرسالة طويلة جداً (الحد الأقصى 2000 حرف).' });
+  }
+  const message = rawMessage.trim();
+  const history = rawHistory
+    .slice(-8)
+    .filter((item: any) => item && typeof item.content === 'string')
+    .map((item: any) => ({ role: item.role, content: item.content.slice(0, 2000) }));
+
+  const classification = classifyTopic(message, history);
+  const domainTag = TOPIC_LABELS_AR[classification.topic];
+  const systemInstruction = buildSystemPrompt('coach', classification, {
+    userSummary: userSummaryFrom(userData),
+    knowledge: knowledgeForTopics(classification.topics),
+  });
+
+  const contents: any[] = [];
+  for (const item of history.slice(-8)) {
+    contents.push({
+      role: item.role === 'assistant' || item.role === 'model' ? 'model' : 'user',
+      parts: [{ text: item.content }],
+    });
+  }
+  contents.push({ role: 'user', parts: [{ text: message }] });
+
+  const offlineFallback = (): { reply: string; source: string } => {
+    if (classification.topic === 'offtopic') {
+      return { reply: OFFTOPIC_REDIRECT_AR, source: 'topic-redirect' };
+    }
+    const rich = generateRichCoachAnswer(message, userData);
+    return { reply: rich.reply, source: 'domain-coach' };
+  };
+
   try {
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
-    const rawMessage = body.message;
-    const rawHistory = Array.isArray(body.history) ? body.history : [];
-    const userData = body.userData && typeof body.userData === 'object' && !Array.isArray(body.userData) ? body.userData : {};
-
-    if (typeof rawMessage !== 'string' || !rawMessage.trim()) {
-      return res.status(400).json({ success: false, error: 'الرسالة مطلوبة' });
+    if (wantStream) {
+      startSse(res);
+      sseSend(res, { type: 'meta', domain: domainTag, topic: classification.topic, topics: classification.topics });
+      let sentAny = false;
+      const streamed = await streamGeminiContentSafe(
+        { contents, systemInstruction, temperature: 0.4 },
+        (chunk) => {
+          sentAny = true;
+          sseSend(res, { type: 'chunk', text: chunk });
+        }
+      );
+      if (streamed?.text) {
+        sseSend(res, { type: 'done', reply: streamed.text, domain: domainTag, topic: classification.topic, source: streamed.model });
+      } else if (!sentAny) {
+        const fb = offlineFallback();
+        sseSend(res, { type: 'done', reply: fb.reply, domain: domainTag, topic: classification.topic, source: fb.source });
+      } else {
+        sseSend(res, { type: 'done', domain: domainTag, topic: classification.topic, source: 'stream-partial' });
+      }
+      return res.end();
     }
-    if (rawMessage.length > 2000) {
-      return res.status(400).json({ success: false, error: 'الرسالة طويلة جداً (الحد الأقصى 2000 حرف).' });
-    }
-    const message = rawMessage.trim();
-    const history = rawHistory
-      .slice(-8)
-      .filter((item: any) => item && typeof item.content === 'string')
-      .map((item: any) => ({ role: item.role, content: item.content.slice(0, 2000) }));
-
-    // Determine initial domain label
-    const initialAnalysis = generateRichCoachAnswer(message, userData);
-    const domainTag = initialAnalysis.domain;
-
-    const contents: any[] = [];
-    const userContext = `سياق المستخدم الحالي: السن: ${userData.age || 26}، الوزن: ${userData.weight || 75} كجم، الطول: ${userData.height || 175} سم، الهدف: ${userData.goal || 'تخسيس'}، مكان التمرين: ${userData.location || 'جيم'}.
-تصنيف السؤال المطلوب الالتزام به: [${domainTag}].
-تعليمات هامة:
-1. اذكر في أول سطر التصنيف بين قوسين: [تصنيف الاستفسار: ${domainTag}].
-2. أجب بإجابة منطقية ومباشرة ومفصلة على السؤال المطروح تحديداً دون تكرار إجابات عامة. إذا كان السؤال عن أكلة، اقترح أكلة مصرية محددة بماكروزها، وإذا كان عن تمرين، اشرح التكنيك والبدائل والأخطاء بوضوح.`;
-    
-    contents.push({
-      role: 'user',
-      parts: [{ text: userContext }],
-    });
-    contents.push({
-      role: 'model',
-      parts: [{ text: `[تصنيف الاستفسار: ${domainTag}]\nأهلاً بك يا بطل! أنا متذكر كل بياناتك الرياضية والصحية، وجاهز للإجابة بدقة عن هذا السؤال.` }],
-    });
-
-    // Add history
-    for (const item of history.slice(-6)) {
-      contents.push({
-        role: item.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: item.content }],
-      });
-    }
-
-    // Add current message
-    contents.push({
-      role: 'user',
-      parts: [{ text: message }],
-    });
 
     const aiResult = await generateGeminiContentSafe({
       contents,
-      systemInstruction: SYSTEM_INSTRUCTION,
-      temperature: 0.7,
-      timeoutMs: 6000,
+      systemInstruction,
+      temperature: 0.4,
+      timeoutMs: 12000,
     });
-
     if (aiResult?.text) {
-      let finalReply = aiResult.text;
-      if (!finalReply.includes('[تصنيف الاستفسار:')) {
-        finalReply = `[تصنيف الاستفسار: ${domainTag}]\n` + finalReply;
-      }
-      return res.json({ success: true, reply: finalReply, domain: domainTag, source: aiResult.model });
+      return res.json({ success: true, reply: aiResult.text, domain: domainTag, topic: classification.topic, topics: classification.topics, source: aiResult.model });
     }
-
-    // Smart Domain-Aware Intent Fallback
-    return res.json({
-      success: true,
-      reply: initialAnalysis.reply,
-      domain: domainTag,
-      source: 'domain-coach',
-    });
+    const fb = offlineFallback();
+    return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, topics: classification.topics, source: fb.source });
   } catch (err: any) {
     console.info('[AI Studio] Notice in /api/coach/chat:', err?.message || err);
-    const fallbackAnswer = generateRichCoachAnswer(req.body?.message || '', req.body?.userData || {});
-    return res.json({
-      success: true,
-      reply: fallbackAnswer.reply,
-      domain: fallbackAnswer.domain,
-      source: 'offline-safe',
-    });
+    if (wantStream && res.headersSent) {
+      const fb = offlineFallback();
+      sseSend(res, { type: 'done', reply: fb.reply, domain: domainTag, topic: classification.topic, source: 'offline-safe' });
+      return res.end();
+    }
+    const fb = offlineFallback();
+    return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, source: 'offline-safe' });
   }
 });
 
@@ -1440,72 +1570,92 @@ function generateSmartGeminiFallback(query: string): string {
 }
 
 app.post('/api/gemini/chat', async (req: Request, res: Response) => {
-  try {
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
-    const rawMessage = body.message;
-    const rawHistory = Array.isArray(body.history) ? body.history : [];
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const rawMessage = body.message;
+  const rawHistory = Array.isArray(body.history) ? body.history : [];
+  const userData = body.userData && typeof body.userData === 'object' && !Array.isArray(body.userData) ? body.userData : {};
+  const wantStream = body.stream === true;
 
-    if (!rawMessage || typeof rawMessage !== 'string' || !rawMessage.trim()) {
-      return res.status(400).json({ success: false, error: 'الرسالة مطلوبة' });
-    }
-    if (rawMessage.length > 2000) {
-      return res.status(400).json({ success: false, error: 'الرسالة طويلة جداً (الحد الأقصى 2000 حرف).' });
-    }
-    const message = rawMessage.trim();
-    const history = rawHistory
-      .slice(-8)
-      .filter((turn: any) => turn && typeof turn.content === 'string')
-      .map((turn: any) => ({ role: turn.role, content: turn.content.slice(0, 2000) }));
+  if (!rawMessage || typeof rawMessage !== 'string' || !rawMessage.trim()) {
+    return res.status(400).json({ success: false, error: 'الرسالة مطلوبة' });
+  }
+  if (rawMessage.length > 2000) {
+    return res.status(400).json({ success: false, error: 'الرسالة طويلة جداً (الحد الأقصى 2000 حرف).' });
+  }
+  const message = rawMessage.trim();
+  const history = rawHistory
+    .slice(-8)
+    .filter((turn: any) => turn && typeof turn.content === 'string')
+    .map((turn: any) => ({ role: turn.role, content: turn.content.slice(0, 2000) }));
 
-    const contents: any[] = [];
-    
-    // Multi-turn history formatting for Gemini API
-    for (const turn of history.slice(-6)) {
-      if (turn.role && turn.content) {
-        contents.push({
-          role: turn.role === 'model' || turn.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: turn.content }],
-        });
-      }
-    }
+  // Same topic routing as the coach: fast assistant, but never off-topic
+  // drift and never diet answers to training questions (or vice versa).
+  const classification = classifyTopic(message, history);
+  const domainTag = TOPIC_LABELS_AR[classification.topic];
+  const systemInstruction = buildSystemPrompt('assistant', classification, {
+    userSummary: userSummaryFrom(userData),
+    knowledge: knowledgeForTopics(classification.topics),
+  });
 
-    // Add user's latest prompt
+  const contents: any[] = [];
+  for (const turn of history.slice(-8)) {
     contents.push({
-      role: 'user',
-      parts: [{ text: message }],
+      role: turn.role === 'model' || turn.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: turn.content }],
     });
+  }
+  contents.push({ role: 'user', parts: [{ text: message }] });
+
+  const offlineFallback = (): { reply: string; source: string } => {
+    if (classification.topic === 'offtopic') {
+      return { reply: OFFTOPIC_REDIRECT_AR, source: 'topic-redirect' };
+    }
+    return { reply: generateSmartGeminiFallback(message), source: 'gemini-fast-bioscience' };
+  };
+
+  try {
+    if (wantStream) {
+      startSse(res);
+      sseSend(res, { type: 'meta', domain: domainTag, topic: classification.topic, topics: classification.topics });
+      let sentAny = false;
+      const streamed = await streamGeminiContentSafe(
+        { contents, systemInstruction, temperature: 0.4 },
+        (chunk) => {
+          sentAny = true;
+          sseSend(res, { type: 'chunk', text: chunk });
+        }
+      );
+      if (streamed?.text) {
+        sseSend(res, { type: 'done', reply: streamed.text, domain: domainTag, topic: classification.topic, source: streamed.model });
+      } else if (!sentAny) {
+        const fb = offlineFallback();
+        sseSend(res, { type: 'done', reply: fb.reply, domain: domainTag, topic: classification.topic, source: fb.source });
+      } else {
+        sseSend(res, { type: 'done', domain: domainTag, topic: classification.topic, source: 'stream-partial' });
+      }
+      return res.end();
+    }
 
     const aiResult = await generateGeminiContentSafe({
       contents,
-      systemInstruction: GEMINI_BOT_SYSTEM_INSTRUCTION,
-      temperature: 0.6,
-      timeoutMs: 6000,
+      systemInstruction,
+      temperature: 0.4,
+      timeoutMs: 12000,
     });
-
     if (aiResult?.text) {
-      return res.json({
-        success: true,
-        reply: aiResult.text,
-        source: aiResult.model,
-      });
+      return res.json({ success: true, reply: aiResult.text, domain: domainTag, topic: classification.topic, topics: classification.topics, source: aiResult.model });
     }
-
-    // Fast, context-aware bioscience response fallback
-    const smartReply = generateSmartGeminiFallback(message);
-
-    return res.json({
-      success: true,
-      reply: smartReply,
-      source: 'gemini-fast-bioscience',
-    });
+    const fb = offlineFallback();
+    return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, topics: classification.topics, source: fb.source });
   } catch (error: any) {
     console.info('[AI Studio] Notice in /api/gemini/chat:', error?.message || error);
-    const fallbackReply = generateSmartGeminiFallback(req.body?.message || '');
-    return res.json({
-      success: true,
-      reply: fallbackReply,
-      source: 'gemini-offline-safe',
-    });
+    if (wantStream && res.headersSent) {
+      const fb = offlineFallback();
+      sseSend(res, { type: 'done', reply: fb.reply, domain: domainTag, topic: classification.topic, source: 'gemini-offline-safe' });
+      return res.end();
+    }
+    const fb = offlineFallback();
+    return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, source: 'gemini-offline-safe' });
   }
 });
 

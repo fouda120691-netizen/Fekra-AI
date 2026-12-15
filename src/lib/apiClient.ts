@@ -95,3 +95,81 @@ export async function safeFetchJson<T = any>(
     };
   }
 }
+
+export interface StreamChatResult {
+  reply: string;
+  domain?: string;
+  topic?: string;
+  source?: string;
+}
+
+/**
+ * POST a chat message and consume the SSE stream, invoking onChunk with
+ * the accumulated text as it arrives (perceived speed). Resolves with the
+ * final reply, or null if streaming failed before any text arrived so the
+ * caller can fall back to the plain JSON request.
+ */
+export async function streamChat(
+  url: string,
+  payload: Record<string, any>,
+  onChunk: (accumulated: string) => void,
+  signal?: AbortSignal
+): Promise<StreamChatResult | null> {
+  try {
+    const authHeader = await getOptionalAuthHeader();
+    const res = await fetch(resolveApiUrl(url), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeader },
+      body: JSON.stringify({ ...payload, stream: true }),
+      signal,
+    });
+    if (!res.ok || !res.body) return null;
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('text/event-stream')) {
+      // Server answered plain JSON (older backend): use it directly.
+      const json = await res.json().catch(() => null);
+      if (json?.reply) return { reply: json.reply, domain: json.domain, topic: json.topic, source: json.source };
+      return null;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let accumulated = '';
+    let final: StreamChatResult | null = null;
+
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split('\n\n');
+      buffer = events.pop() || '';
+      for (const event of events) {
+        const line = event.split('\n').find((l) => l.startsWith('data:'));
+        if (!line) continue;
+        try {
+          const data = JSON.parse(line.slice(5).trim());
+          if (data.type === 'chunk' && typeof data.text === 'string') {
+            accumulated += data.text;
+            onChunk(accumulated);
+          } else if (data.type === 'done') {
+            final = {
+              reply: data.reply || accumulated,
+              domain: data.domain,
+              topic: data.topic,
+              source: data.source,
+            };
+            if (final.reply && final.reply !== accumulated) onChunk(final.reply);
+          }
+        } catch {
+          // Ignore malformed SSE event; keep reading.
+        }
+      }
+    }
+    if (final?.reply) return final;
+    if (accumulated.trim()) return { reply: accumulated };
+    return null;
+  } catch {
+    return null;
+  }
+}

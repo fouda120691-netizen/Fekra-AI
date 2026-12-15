@@ -14,7 +14,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { collection, doc, setDoc, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
-import { resolveApiUrl } from '../lib/distribution';
+import { streamChat } from '../lib/apiClient';
 
 interface ChatMessage {
   id: string;
@@ -237,46 +237,60 @@ export const GeminiChatModal: React.FC<GeminiChatModalProps> = ({ isOpen, onClos
       if (abortControllerRef.current === controller) {
         controller.abort('timeout');
       }
-    }, 7500);
+    }, 20000);
 
+    const botMsgId = 'bot-' + Date.now();
+    const botFormattedTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      try {
-        const token = await auth.currentUser?.getIdToken();
-        if (token) headers.Authorization = `Bearer ${token}`;
-      } catch {}
-
-      const res = await fetch(resolveApiUrl('/api/gemini/chat'), {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
+      // Streamed reply: text appears progressively as Gemini generates it.
+      let placeholderAdded = false;
+      const streamed = await streamChat(
+        '/api/gemini/chat',
+        {
           message: messageContent,
-          history: newHistory.slice(-6).map((m) => ({ role: m.role, content: m.content })),
-        }),
-        signal: controller.signal,
-      });
+          history: newHistory.slice(-8).map((m) => ({ role: m.role, content: m.content })),
+        },
+        (accumulated) => {
+          if (!placeholderAdded) {
+            placeholderAdded = true;
+            setMessages((prev) => [
+              ...prev,
+              { id: botMsgId, role: 'model', content: accumulated, timestamp: botFormattedTime, source: 'gemini-fast-flash' },
+            ]);
+          } else {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === botMsgId ? { ...m, content: accumulated } : m))
+            );
+          }
+        },
+        controller.signal
+      );
 
       clearTimeout(clientTimeoutId);
 
-      if (!res.ok) {
-        throw new Error(`HTTP error ${res.status}`);
+      if (controller.signal.aborted && controller.signal.reason === 'timeout') {
+        throw new Error('timeout');
+      }
+      if (!streamed?.reply) {
+        throw new Error('stream unavailable');
       }
 
-      const result = await res.json();
-      const botReply = result?.reply || bioscienceFallbackReply;
-      const botMsgId = 'bot-' + Date.now();
+      const botReply = streamed.reply;
       const botNowIso = new Date().toISOString();
-      const botFormattedTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
 
       const botMessage: ChatMessage = {
         id: botMsgId,
         role: 'model',
         content: botReply,
         timestamp: botFormattedTime,
-        source: result?.source || 'gemini-fast-flash',
+        source: streamed.source || 'gemini-fast-flash',
       };
 
-      setMessages((prev) => [...prev, botMessage]);
+      setMessages((prev) =>
+        placeholderAdded
+          ? prev.map((m) => (m.id === botMsgId ? botMessage : m))
+          : [...prev, botMessage]
+      );
 
       if (user) {
         try {

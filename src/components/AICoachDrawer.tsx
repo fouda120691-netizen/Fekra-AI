@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { safeFetchJson } from '../lib/apiClient';
+import { safeFetchJson, streamChat } from '../lib/apiClient';
 import {
   X,
   Send,
@@ -299,41 +299,66 @@ export const AICoachDrawer: React.FC<AICoachDrawerProps> = ({
       ? `🥗 إرشاد الكوتش للتغذية: بخصوص "${userText}"، احرص على تناول البروتين الكافي من مصادرك الاقتصادية (بيض، جبنة قريش، فول) مع شرب لتر ماء إضافي، وتثبيت مواعيد وجباتك.`
       : `🏋️ إرشاد الكوتش للتمرين: بخصوص "${userText}"، التكنيك السليم هو الأساس. خذ راحة 60-90 ثانية بين المجموعات ولا تغتر بالأوزان قبل إتقان المدى الحركي الكامل.`;
 
+    const botMsgId = `bot-${Date.now()}`;
+    const botTimestamp = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
     try {
-      const result = await safeFetchJson<{ success?: boolean; reply?: string; domain?: string }>(
+      // Streamed reply: text appears progressively as Gemini generates it.
+      let placeholderAdded = false;
+      const streamed = await streamChat(
         '/api/coach/chat',
         {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: userText,
-            history: messages.slice(-6),
-            userData: {
-              age: userStats.age,
-              weight: userStats.weightKg,
-              height: userStats.heightCm,
-              goal: formatGoalLabel(userStats.goal),
-              location: currentExtra.location,
-            },
-          }),
+          message: userText,
+          history: messages.slice(-8),
+          userData: {
+            age: userStats.age,
+            weight: userStats.weightKg,
+            height: userStats.heightCm,
+            goal: formatGoalLabel(userStats.goal),
+            location: currentExtra.location,
+            days: currentExtra.workoutDays,
+            budget: currentExtra.budgetEGP,
+          },
         },
-        {
-          success: true,
-          reply: fallbackReply,
-          domain: isNutrition ? 'تغذية ودايت مصري 🥗' : 'جيم وتمارين حركية 🏋️',
+        (accumulated) => {
+          if (!placeholderAdded) {
+            placeholderAdded = true;
+            setMessages((prev) => [
+              ...prev,
+              { id: botMsgId, role: 'assistant', content: accumulated, timestamp: botTimestamp },
+            ]);
+          } else {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === botMsgId ? { ...m, content: accumulated } : m))
+            );
+          }
         }
       );
 
-      const reply = result.data?.reply || fallbackReply;
+      if (streamed?.reply) {
+        setMessages((prev) => {
+          const finalMsg = {
+            id: botMsgId,
+            role: 'assistant' as const,
+            content: streamed.reply,
+            timestamp: botTimestamp,
+            domain: streamed.domain,
+          };
+          return placeholderAdded
+            ? prev.map((m) => (m.id === botMsgId ? finalMsg : m))
+            : [...prev, finalMsg];
+        });
+        return;
+      }
 
+      // Streaming unavailable (offline / older backend): local fallback.
       setMessages((prev) => [
         ...prev,
         {
-          id: `bot-${Date.now()}`,
+          id: botMsgId,
           role: 'assistant',
-          content: reply,
-          timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
-          domain: result.data?.domain,
+          content: fallbackReply,
+          timestamp: botTimestamp,
+          domain: isNutrition ? 'تغذية ودايت مصري 🥗' : 'جيم وتمارين حركية 🏋️',
         },
       ]);
     } catch {
