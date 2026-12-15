@@ -15,3 +15,5 @@ for (const f of readdirSync(dir)) {
   restored++;
 }
 if (restored) console.log(`Restored ${restored} exercise images from base64`);
+
+// CI: images restored before vite build.
