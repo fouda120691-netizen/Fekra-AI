@@ -13,6 +13,7 @@ import { BioscienceLabModal } from './components/BioscienceLabModal';
 import { SubscriptionModal } from './components/SubscriptionModal';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
 import { NotificationToast } from './components/NotificationToast';
+import { FormaBackground } from './components/FormaBackground';
 import { AuthGate } from './components/AuthGate';
 import { useAuth } from './context/AuthContext';
 import { UserStats, Goal, ActivityLevel, Gender } from './utils/fitness-calculator';
@@ -226,8 +227,8 @@ export default function App() {
   // 3. Authenticated Main Application Viewport
   return (
     <div className="min-h-screen bg-[#08080A] text-[#F8F7F4] flex flex-col font-['Cairo',sans-serif] selection:bg-orange-600 selection:text-white overflow-x-hidden w-full max-w-full relative">
-      {/* Subtle Luxury Top Radial Warmth */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(101,163,13,0.09),rgba(163,230,53,0.04)_45%,transparent_75%)] z-0" />
+      {/* Approved layered background: radial light, tools pattern, shield, ECG */}
+      <FormaBackground />
 
       {/* Real-time In-app Notification Alert Toast */}
       <NotificationToast onNavigateTab={setActiveTab} />

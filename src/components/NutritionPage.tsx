@@ -52,7 +52,8 @@ import {
 } from '../utils/subscription';
 import { RamadanModeToggle } from './RamadanModeToggle';
 import { useRamadanMode } from '../utils/ramadan-mode';
-import { MEAL_HERO_IMAGES, SUHOOR_HERO_IMAGE, FOOD_ITEM_IMAGES } from './foodImages';
+import { MEAL_HERO_IMAGES, SUHOOR_HERO_IMAGE, FOOD_ITEM_IMAGES, ALT_MEAL_IMAGES } from './foodImages';
+import { IMAGE_CREDITS } from '../data/image-credits';
 
 interface NutritionPageProps {
   userStats: UserStats;
@@ -677,6 +678,9 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
                         : 'bg-[#0B0B0E] border-white/[0.07] text-stone-400 hover:text-stone-200 hover:border-orange-500/30'
                     }`}
                   >
+                    {ALT_MEAL_IMAGES[alt.id] && (
+                      <img src={ALT_MEAL_IMAGES[alt.id]} alt={alt.name} className="w-full h-16 object-cover rounded-lg mb-2" loading="lazy" />
+                    )}
                     <div className="flex items-center justify-between gap-1 mb-1">
                       <span className={`w-5 h-5 rounded-full text-[11px] font-black flex items-center justify-center border ${
                         !isUnlocked
@@ -741,6 +745,10 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {ALT_MEAL_IMAGES[activeAlternative.id] && (
+                  <img src={ALT_MEAL_IMAGES[activeAlternative.id]} alt={activeAlternative.name} className="w-full h-48 object-cover rounded-2xl" loading="lazy" />
+                )}
 
                 {/* Macro Breakdown */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
@@ -1106,6 +1114,15 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
           </div>
         </div>
       )}
+      {/* Photo credits for CC BY / CC BY-SA food images */}
+      <details className="text-[10px] text-stone-500 px-1">
+        <summary className="cursor-pointer">مصادر صور الأكل وتراخيصها</summary>
+        <ul className="mt-2 space-y-1" dir="ltr">
+          {IMAGE_CREDITS.map((c) => (
+            <li key={c.file}>{c.file} — {c.creator} ({c.licence}){c.source ? <> · <a className="underline" href={c.source} target="_blank" rel="noreferrer">source</a></> : null}</li>
+          ))}
+        </ul>
+      </details>
     </div>
   );
 };
