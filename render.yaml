@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: forma-server
+    runtime: node
+    plan: free
+    branch: main
+    buildCommand: npm install --legacy-peer-deps && npm run build
+    startCommand: npm start
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: NODE_VERSION
+        value: "24"
