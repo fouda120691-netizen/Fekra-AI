@@ -9,7 +9,6 @@ import { NutritionPage } from './components/NutritionPage';
 import { GymPage } from './components/GymPage';
 import { UserProfileModal } from './components/UserProfileModal';
 import { AICoachDrawer } from './components/AICoachDrawer';
-import { AssistantChatModal } from './components/AssistantChatModal';
 import { BioscienceLabModal } from './components/BioscienceLabModal';
 import { SubscriptionModal } from './components/SubscriptionModal';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
@@ -17,7 +16,7 @@ import { NotificationToast } from './components/NotificationToast';
 import { AuthGate } from './components/AuthGate';
 import { useAuth } from './context/AuthContext';
 import { UserStats, Goal, ActivityLevel, Gender } from './utils/fitness-calculator';
-import { Flame, Bot, ShieldAlert, LogOut, Lock, Utensils, Dumbbell, User, Crown } from 'lucide-react';
+import { Flame, ShieldAlert, LogOut, Lock, Utensils, Dumbbell, User, Crown } from 'lucide-react';
 import formaIcon from './assets/images/forma-icon-shield.png';
 
 export default function App() {
@@ -69,9 +68,6 @@ export default function App() {
   const [activeCoachPrompt, setActiveCoachPrompt] = useState<string | undefined>(undefined);
   const [activeCoachPromptTitle, setActiveCoachPromptTitle] = useState<string | undefined>(undefined);
 
-  // Dedicated independent FORMA assistant state
-  const [isAssistantChatOpen, setIsAssistantChatOpen] = useState(false);
-
   // Dedicated Bioscience Lab Modal state
   const [isScienceLabOpen, setIsScienceLabOpen] = useState(false);
 
@@ -94,15 +90,6 @@ export default function App() {
     setActiveCoachPrompt(prompt);
     setActiveCoachPromptTitle(title);
     setIsCoachOpen(true);
-  };
-
-  const handleOpenAssistantChat = () => {
-    const access = checkFeatureAccess('ai_chat');
-    if (!access.allowed) {
-      openSubscriptionWithReason(access.reason);
-      return;
-    }
-    setIsAssistantChatOpen(true);
   };
 
   const handleOpenScienceLab = () => {
@@ -259,7 +246,6 @@ export default function App() {
         isAdmin={isAdmin}
         onOpenProfile={() => setIsProfileOpen(true)}
         onOpenCoach={(prompt, title) => handleOpenCoach(prompt, title)}
-        onOpenAssistantChat={handleOpenAssistantChat}
         onOpenScienceLab={handleOpenScienceLab}
         onOpenSubscription={() => openSubscriptionWithReason()}
         onOpenAdminDashboard={() => setIsAdminDashboardOpen(true)}
@@ -289,7 +275,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Persistent Floating Buttons: Dual AI Assistants (Luxury Crimson & Ember Orange) */}
+      {/* Persistent Floating Button: FORMA Coach */}
 
       {/* 1. Left Floating Button: كوتش فورمة FORMA (الخزنة والأوامر والتكنيك) */}
       <div className="hidden sm:block fixed bottom-5 left-6 z-30">
@@ -307,31 +293,6 @@ export default function App() {
           <span>كوتش فورمة FORMA (الـ 10 أوامر)</span>
           {effectiveTier === 'free' && (
             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-black/35 text-amber-200 border border-amber-300/35 text-[10px] font-black">
-              <Lock className="w-2.5 h-2.5" />
-              Pro
-            </span>
-          )}
-        </button>
-      </div>
-
-      {/* 2. Right Floating Button: مساعد فورمة الذكي */}
-      <div className="hidden sm:block fixed bottom-5 right-6 z-30">
-        <button
-          type="button"
-          onClick={handleOpenAssistantChat}
-          className="group relative flex items-center gap-2.5 py-3 px-5 rounded-2xl bg-[#141418] hover:bg-[#1C1917] text-[#F8F7F4] font-bold text-sm shadow-[0_10px_30px_rgba(0,0,0,0.7)] hover:shadow-[0_12px_36px_rgba(132,204,22,0.28)] border border-orange-500/40 hover:border-orange-400/70 transform hover:-translate-y-0.5 active:scale-95 transition-all duration-200 cursor-pointer whitespace-nowrap"
-          title={
-            effectiveTier === 'free'
-              ? 'مساعد فورمة الذكي متاح لمشتركي باقة Pro و VIP فقط'
-              : 'افتح مساعد فورمة الذكي'
-          }
-        >
-          <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center shrink-0">
-            <Bot className="w-3.5 h-3.5 text-white" />
-          </div>
-          <span>مساعد فورمة الذكي</span>
-          {effectiveTier === 'free' && (
-            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-500/40 text-[10px] font-black">
               <Lock className="w-2.5 h-2.5" />
               Pro
             </span>
@@ -361,31 +322,6 @@ export default function App() {
           )}
         </button>
       </div>
-
-      <div className="sm:hidden fixed bottom-28 right-4 z-30">
-        <button
-          type="button"
-          onClick={handleOpenAssistantChat}
-          aria-label="مساعد فورمة الذكي"
-          title={
-            effectiveTier === 'free'
-              ? 'مساعد فورمة الذكي متاح لمشتركي باقة Pro و VIP فقط'
-              : 'افتح مساعد فورمة الذكي'
-          }
-          className="relative w-13 h-13 rounded-full bg-[#141418] hover:bg-[#1C1917] text-[#F8F7F4] shadow-[0_10px_28px_rgba(0,0,0,0.7)] border border-orange-500/40 hover:border-orange-400/70 active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center"
-        >
-          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center">
-            <Bot className="w-4 h-4 text-white" />
-          </div>
-          {effectiveTier === 'free' && (
-            <span className="absolute -top-1.5 -right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/70 text-orange-300 border border-orange-500/40 text-[9px] font-black">
-              <Lock className="w-2.5 h-2.5" />
-              Pro
-            </span>
-          )}
-        </button>
-      </div>
-
 
       {/* Bottom navigation (mobile): reference-style pill with center coach action */}
       <nav className="sm:hidden fixed bottom-4 inset-x-3 z-40 forma-bottom-nav rounded-full px-2 py-2" aria-label="التنقل الرئيسي">
@@ -421,17 +357,13 @@ export default function App() {
               <span className="font-black text-[#F8F7F4] tracking-tight">فورمة FORMA — مدرب اللياقة والتغذية الذكي</span>
             </div>
             <p className="text-stone-500">
-              منظم الوجبات المصرية والدايت وموجه تمارين الجيم والمنزل مع قاعدة بيانات Firestore ومحادثة مساعد فورمة الذكي.
+              منظم الوجبات المصرية والدايت وموجه تمارين الجيم والمنزل مع قاعدة بيانات Firestore ومحادثة كوتش فورمة FORMA.
             </p>
           </div>
 
           <div className="flex items-center gap-4 text-stone-400 text-xs flex-wrap justify-center">
             <button onClick={() => setIsProfileOpen(true)} className="hover:text-orange-400 transition cursor-pointer">
               تعديل بياناتك
-            </button>
-            <span className="text-stone-700">·</span>
-            <button onClick={handleOpenAssistantChat} className="hover:text-orange-400 transition cursor-pointer">
-              مساعد فورمة الذكي
             </button>
             <span className="text-stone-700">·</span>
             <button onClick={() => openSubscriptionWithReason()} className="hover:text-orange-400 transition cursor-pointer">
@@ -487,22 +419,11 @@ export default function App() {
         }}
       />
 
-      {/* 2. Dedicated Independent FORMA Assistant Modal (Multi-turn conversational AI) */}
-      <AssistantChatModal
-        isOpen={isAssistantChatOpen}
-        onClose={() => setIsAssistantChatOpen(false)}
-        onRequireUpgrade={(reason) => {
-          setIsAssistantChatOpen(false);
-          openSubscriptionWithReason(reason);
-        }}
-      />
-
       {/* 3. Dedicated Bioscience Lab Modal (PubChem, PubMed & Molecular Pathways) */}
       <BioscienceLabModal
         isOpen={isScienceLabOpen}
         onClose={() => setIsScienceLabOpen(false)}
         onAskCoach={(prompt, title) => handleOpenCoach(prompt, title || 'استشارة علمية')}
-        onAskAssistant={handleOpenAssistantChat}
       />
 
       {/* 4. Subscription Plans & Activation Request Modal */}

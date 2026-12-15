@@ -235,8 +235,6 @@ function createApiRateLimiter(maxAuthenticatedPerMin: number, maxGuestPerMin: nu
 }
 
 app.use('/api/coach', createApiRateLimiter(30, 15));
-app.use('/api/assistant', createApiRateLimiter(30, 15));
-app.use('/api/gemini', createApiRateLimiter(30, 15)); // legacy alias for older APKs
 app.use('/api/science', createApiRateLimiter(45, 20));
 
 app.get('/api/security/status', (req: AuthenticatedRequest, res: Response) => {
@@ -250,7 +248,7 @@ app.get('/api/security/status', (req: AuthenticatedRequest, res: Response) => {
 
 // ==========================================
 // FREE NO-KEY AI PROVIDER (Kilo AI Gateway, instant mode)
-// The coach/assistant engine: answers freely, grounded in the same
+// The coach engine: answers freely, grounded in the same
 // system prompt + knowledge slices.
 // Anonymous free models, OpenAI-compatible, no key/account/card.
 // Verified Dec 2026: 200 req/hour per IP on free models; prompts on
@@ -1508,7 +1506,7 @@ app.post('/api/coach/chat', async (req: Request, res: Response) => {
 
   const classification = classifyTopic(message, history);
   const domainTag = TOPIC_LABELS_AR[classification.topic];
-  const systemInstruction = buildSystemPrompt('coach', classification, {
+  const systemInstruction = buildSystemPrompt(classification, {
     userSummary: userSummaryFrom(userData),
     knowledge: knowledgeForTopics(classification.topics, message),
   });
@@ -1587,180 +1585,6 @@ app.post('/api/coach/chat', async (req: Request, res: Response) => {
     return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, source: 'offline-safe' });
   }
 });
-
-// ==========================================
-// DEDICATED FORMA AI ASSISTANT (INDEPENDENT) - WITH BIOSCIENCE SKILLS
-// ==========================================
-const ASSISTANT_SYSTEM_INSTRUCTION = `
-أنت "مساعد فورمة الذكي" (FORMA Bioscience & Sports Science Assistant) - باحث ومساعد خبير ومستقل تماماً عن كوتش فورمة FORMA.
-تم تزويدك بمهارات العلوم الحيوية:
-1. أسلوبك: سريع ومباشر، دقيق وعلمي. أجب دائماً بإيجاز في 3 إلى 5 نقاط سريعة وواضحة ومباشرة دون مقدمات فلسفية طويلة لتوفير وقت المستخدم.
-2. الكيمياء الحيوية للمكملات الرياضية (PubChem): تعرف الصيغ الجزيئية وآليات عمل الجزيئات (كرياتين، كافيين، بيتا ألانين، سيترولين).
-3. فسيولوجيا التمرين والبيولوجيا الجزيئية: مسارات تخليق البروتين العضلي (mTORC1 vs AMPK)، واستجابة الأنسولين، وهرمون النمو GH أثناء النوم، وتوازن الكهارل.
-4. التنسيق: نقاط مركزة واضحة ومباشرة ورموز تعبيرية علمية ملائمة.
-`;
-
-function generateSmartAssistantFallback(query: string): string {
-  const q = query.toLowerCase().trim();
-
-  if (/^(ازيك|مرحبا|سلام|أهلا|اهلا|هاي|صباح|مساء|مين انت)/i.test(q)) {
-    return `🧬 **أهلاً بك! أنا مساعد فورمة الذكي.**
-• باحث ومساعد متخصص في الفسيولوجيا الرياضية والكيمياء الحيوية للمكملات والتغذية الجزيئية.
-• يمكنك سؤالي عن أي تمرين، جدول تدريبي، مكمل غذائي، أو تفسير بيولوجي لاستجابة جسمك.
-• كيف يمكنني إفادتك اليوم؟`;
-  }
-
-  if (/(كرياتين|creatine)/i.test(q)) {
-    return `🧬 **التحليل البيوكيميائي للكرياتين مونوهيدرات (C4H9N3O2):**
-• **آلية العمل:** يتحد مع جزيئات الفوسفات داخل الخلايا العضلية لتكوين فوسفوكرياتين (PCr)، مما يجدد جزيئات الطاقة ATP بشكل فوري أثناء التمارين الانفجارية.
-• **الجرعة الفعالة:** 3 إلى 5 جرام يومياً مع أي وجبة تحتوي على كربوهيدرات أو بروتين لتحفيز ناقلات الكرياتين بواسطة الأنسولين.
-• **الأمان والبحث السريري:** مصنف في قمة مكملات الجمعية الدولية للتغذية الرياضية (ISSN Tier A) بأكثر من 1000 دراسة تثبت أمانه التام للكلى لدى الأصحاء.`;
-  }
-
-  if (/(كافيين|caffeine|قهوة|بري ورك اوت|طاقة)/i.test(q)) {
-    return `🧬 **التحليل الفسيولوجي للكافيين اللامائي (C8H10N4O2):**
-• **آلية العمل العصبي:** حاجب تنافسي لمستقبلات الأدينوزين (A1/A2A)، مما يؤخر الإحساس بالإجهاد ويقلل معدل الجهد المدرك (RPE) بنسبة ~5.6%.
-• **الجرعة والتوقيت:** 3 إلى 6 ملجم لكل كجم من وزن الجسم قبل التمرين بـ 45-60 دقيقة.
-• **حماية النوم:** تجنب استهلاكه قبل النوم بـ 6-8 ساعات لحماية مرحلة نوم الموجات البطيئة (SWS) وإفراز هرمون النمو.`;
-  }
-
-  if (/(نوم|استشفاء|ارق|تعب|إرهاق|عضلات وجعانة|ريكفري)/i.test(q)) {
-    return `🧬 **التحليل الفسيولوجي للنوم والاستشفاء العضلي:**
-• **هرمون النمو (GH):** يتم إفراز أكثر من 70% من النبضات اليومية لهرمون النمو أثناء النوم العميق (SWS)، وهي المرحلة المسؤولة عن ترميم الألياف العضلية.
-• **إعادة بناء الجليكوجين:** يخفض النوم هرمون الكورتيزول ويسمح بتعويض مخازن الجليكوجين في الكبد والعضلات.
-• **التوصية:** 7 إلى 8 ساعات نوم متواصل في بيئة مظلمة وباردة لتحفيز إفراز الميلاتونين وتخفيض الالتهابات الخلوية.`;
-  }
-
-  if (/(ثبات الوزن|حرق|دايت|سعرات|دهون|تنشيف|خسارة وزن)/i.test(q)) {
-    return `🧬 **الأساس العلمي للتحكم في الوزن والتمثيل الغذائي:**
-• **عجز السعرات (Caloric Deficit):** العامل الحاسم لتحفيز تحلل الدهون (Lipolysis) عبر تنشيط إنزيم HSL بمستقبلات بيتا الأدرينالينية.
-• **حماية العضلات:** الحفاظ على 1.6 - 2.2 جم بروتين لكل كجم من وزن الجسم لمنع تكسير الألياف العضلية أثناء التنشيف.
-• **التكيف الأيضي (Metabolic Adaptation):** عند ثبات الوزن، يُنصح بتطبيق يوم إعادة تغذية (Refeed Day) عالي الكربوهيدرات لإعادة تنشيط هرمون اللبتين وكسر الثبات.`;
-  }
-
-  if (/(تمرين|جيم|سكوات|بنش|ظهر|باي|تراي|كتف|رجل|عضلات)/i.test(q)) {
-    return `🧬 **التحليل البيوميكانيكي والحركي للتمارين:**
-• **المحرك الأساسي للضخامة (Hypertrophy):** التوتر الميكانيكي (Mechanical Tension) عبر المدى الحركي الكامل مع التحكم في مرحلة الهبوط (Eccentric 2-3s).
-• **الحجم التدريبي الأسبوعي:** 10 إلى 20 مجموعة فعالة لكل عضلة أسبوعياً موزعة على جلستين لضمان تفعيل متكرر لمسار mTORC1.
-• **الأمان المفصلي:** تثبيت المفاصل المجاورة وتجنب الأوزان الزائدة على حساب التكنيك لتقليل الحمل على الأربطة والأوتار.`;
-  }
-
-  const evidence = selectKnowledge(classifyTopic(query).topics, query);
-  if (evidence) {
-    return `🧬 **إجابة علمية موثقة من مساعد فورمة:**\n\n${evidence}`;
-  }
-
-  return `🧬 **التحليل العلمي المباشر من مساعد فورمة الذكي:**
-بناءً على استفسارك: "${query}"
-• **الأساس البيولوجي:** ترتبط استجابة الجسم الخلوية بتوازن مسارات تخليق البروتين العضلي (mTORC1) مقابل كفاءة إنتاج الطاقة من الـ ATP والجليكوجين.
-• **التوصية التطبيقية:** تنظيم التغذية المتوازنة، التدرج في الأحمال الرياضية، ومنح الجسم وقتاً كافياً للاستشفاء يحقق أفضل نتائج مستدامة.
-• إذا أردت تفصيلاً في زاوية معينة (تمرين، دايت، أو مكمل)، تفضل بالسؤال مباشرة!`;
-}
-
-const assistantChatHandler = async (req: Request, res: Response) => {
-  const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const rawMessage = body.message;
-  const rawHistory = Array.isArray(body.history) ? body.history : [];
-  const userData = body.userData && typeof body.userData === 'object' && !Array.isArray(body.userData) ? body.userData : {};
-  const wantStream = body.stream === true;
-
-  if (!rawMessage || typeof rawMessage !== 'string' || !rawMessage.trim()) {
-    return res.status(400).json({ success: false, error: 'الرسالة مطلوبة' });
-  }
-  if (rawMessage.length > 2000) {
-    return res.status(400).json({ success: false, error: 'الرسالة طويلة جداً (الحد الأقصى 2000 حرف).' });
-  }
-  const message = rawMessage.trim();
-  const history = rawHistory
-    .slice(-8)
-    .filter((turn: any) => turn && typeof turn.content === 'string')
-    .map((turn: any) => ({ role: turn.role, content: turn.content.slice(0, 2000) }));
-
-  // Same topic routing as the coach: fast assistant, but never off-topic
-  // drift and never diet answers to training questions (or vice versa).
-  const classification = classifyTopic(message, history);
-  const domainTag = TOPIC_LABELS_AR[classification.topic];
-  const systemInstruction = buildSystemPrompt('assistant', classification, {
-    userSummary: userSummaryFrom(userData),
-    knowledge: knowledgeForTopics(classification.topics, message),
-  });
-
-  const contents: any[] = [];
-  for (const turn of history.slice(-8)) {
-    contents.push({
-      role: turn.role === 'model' || turn.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: turn.content }],
-    });
-  }
-  contents.push({ role: 'user', parts: [{ text: message }] });
-
-  const offlineFallback = (): { reply: string; source: string } => {
-    if (classification.topic === 'offtopic') {
-      return { reply: OFFTOPIC_REDIRECT_AR, source: 'topic-redirect' };
-    }
-    return { reply: generateSmartAssistantFallback(message), source: 'assistant-fast-bioscience' };
-  };
-
-  // Off-topic: redirect immediately, never call an AI provider.
-  if (classification.topic === 'offtopic') {
-    const fb = offlineFallback();
-    if (wantStream) {
-      startSse(res);
-      sseSend(res, { type: 'meta', domain: domainTag, topic: classification.topic, topics: classification.topics });
-      sseSend(res, { type: 'done', reply: fb.reply, domain: domainTag, topic: classification.topic, source: fb.source });
-      return res.end();
-    }
-    return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, topics: classification.topics, source: fb.source });
-  }
-
-  try {
-    if (wantStream) {
-      startSse(res);
-      sseSend(res, { type: 'meta', domain: domainTag, topic: classification.topic, topics: classification.topics });
-      let sentAny = false;
-      const streamed = await streamChatContentSafe(
-        { contents, systemInstruction, temperature: 0.4 },
-        (chunk) => {
-          sentAny = true;
-          sseSend(res, { type: 'chunk', text: chunk });
-        }
-      );
-      if (streamed?.text) {
-        sseSend(res, { type: 'done', reply: streamed.text, domain: domainTag, topic: classification.topic, source: streamed.model });
-      } else if (!sentAny) {
-        const fb = offlineFallback();
-        sseSend(res, { type: 'done', reply: fb.reply, domain: domainTag, topic: classification.topic, source: fb.source });
-      } else {
-        sseSend(res, { type: 'done', domain: domainTag, topic: classification.topic, source: 'stream-partial' });
-      }
-      return res.end();
-    }
-
-    const aiResult = await generateChatContentSafe({
-      contents,
-      systemInstruction,
-      temperature: 0.4,
-      timeoutMs: 12000,
-    });
-    if (aiResult?.text) {
-      return res.json({ success: true, reply: aiResult.text, domain: domainTag, topic: classification.topic, topics: classification.topics, source: aiResult.model });
-    }
-    const fb = offlineFallback();
-    return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, topics: classification.topics, source: fb.source });
-  } catch (error: any) {
-    console.info('[FORMA] Notice in /api/assistant/chat:', error?.message || error);
-    if (wantStream && res.headersSent) {
-      const fb = offlineFallback();
-      sseSend(res, { type: 'done', reply: fb.reply, domain: domainTag, topic: classification.topic, source: 'assistant-offline-safe' });
-      return res.end();
-    }
-    const fb = offlineFallback();
-    return res.json({ success: true, reply: fb.reply, domain: domainTag, topic: classification.topic, source: 'assistant-offline-safe' });
-  }
-};
-app.post('/api/assistant/chat', assistantChatHandler);
-// Legacy alias: older installed APKs still call this path.
-app.post('/api/gemini/chat', assistantChatHandler);
 
 // ==========================================
 // BIOSCIENCE SKILLS API ROUTES (PUBCHEM & PUBMED)
@@ -2135,7 +1959,7 @@ function normalizeVercelRequestUrl(req: Request): void {
     if (!pathname.startsWith('/api/')) pathname = '/api' + pathname;
   } else if (
     !pathname.startsWith('/api/') &&
-    /^\/(security|coach|assistant|gemini|science)\//.test(pathname)
+    /^\/(security|coach|science)\//.test(pathname)
   ) {
     // Function mount stripped the /api prefix; restore it.
     pathname = '/api' + pathname;

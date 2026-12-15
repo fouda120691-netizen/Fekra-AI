@@ -5,7 +5,7 @@
 
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { ShieldCheck, Sparkles, Utensils, Dumbbell, Zap, Lock, ArrowLeft, Bot, Database, Eye, EyeOff, Mail, User, Phone } from 'lucide-react';
+import { ShieldCheck, Sparkles, Utensils, Dumbbell, Zap, Lock, ArrowLeft, Database, Eye, EyeOff, Mail, User, Phone } from 'lucide-react';
 import formaIcon from '../assets/images/forma-icon-shield.png';
 import formaLogoFull from '../assets/images/forma-logo-full.jpg';
 
@@ -136,7 +136,7 @@ export const AuthGate: React.FC = () => {
           </h1>
 
           <p className="text-stone-400 text-sm sm:text-base leading-relaxed max-w-xl mx-auto lg:mx-0">
-            سجّل دخولك لحفظ بياناتك الصحية وسعراتك وجداول تمارينك ومحادثاتك في السحابة مع محرك الذكاء الاصطناعي فورمة FORMA ومساعد فورمة الذكي.
+            سجّل دخولك لحفظ بياناتك الصحية وسعراتك وجداول تمارينك ومحادثاتك في السحابة مع كوتش فورمة FORMA الذكي.
           </p>
 
           {/* Core Feature Pillars */}
@@ -173,11 +173,11 @@ export const AuthGate: React.FC = () => {
 
             <div className="p-4 rounded-2xl bg-[#111114] border border-white/[0.07] hover:border-orange-500/35 transition flex items-start gap-3">
               <div className="w-9 h-9 rounded-xl bg-orange-500/15 border border-orange-500/25 flex items-center justify-center text-red-400 shrink-0">
-                <Bot className="w-4 h-4" />
+                <Sparkles className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-[#F8F7F4]">مساعد فورمة الذكي</h4>
-                <p className="text-xs text-stone-400 mt-0.5">محادثة علمية ورياضية سريعة ومستقلة تماماً</p>
+                <h4 className="text-sm font-bold text-[#F8F7F4]">كوتش فورمة FORMA الذكي</h4>
+                <p className="text-xs text-stone-400 mt-0.5">محادثة ذكية سريعة في التغذية والتمرين والاستشفاء</p>
               </div>
             </div>
           </div>

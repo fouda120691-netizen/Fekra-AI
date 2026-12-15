@@ -222,14 +222,11 @@ const CONSISTENCY_RULES = `
 `.trim();
 
 export function buildSystemPrompt(
-  surface: 'coach' | 'assistant',
   classification: TopicClassification,
   context: PromptContext = {}
 ): string {
   const persona =
-    surface === 'coach'
-      ? 'أنت "كوتش فورمة FORMA" — مدرب لياقة وتغذية رياضية مصري خبير داخل تطبيق فورمة. أسلوبك مشجع وعملي، وبتفهم الأكل المصري والعربي والميزانيات الواقعية.'
-      : 'أنت "مساعد فورمة الذكي" — روبوت مساعد سريع داخل تطبيق فورمة، متخصص في اللياقة والتغذية والاستشفاء واستخدام التطبيق. أسلوبك سريع ومباشر: إجابات قصيرة مركزة في نقاط، بدون إطالة.';
+    'أنت "كوتش فورمة FORMA" — مدرب لياقة وتغذية رياضية مصري خبير داخل تطبيق فورمة. أسلوبك مشجع وعملي، وبتفهم الأكل المصري والعربي والميزانيات الواقعية.';
 
   const scopeLines = classification.topics.map((t) => TOPIC_SCOPE_AR[t]);
   const mixedNote =

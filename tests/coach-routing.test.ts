@@ -88,7 +88,7 @@ test('normalization handles hamza and taa marbuta variants', () => {
 
 test('system prompt scopes topic and carries consistency rules', () => {
   const c = classifyTopic('أعمل تمرين ضغط إزاي في البيت؟');
-  const prompt = buildSystemPrompt('coach', c, {
+  const prompt = buildSystemPrompt(c, {
     userSummary: 'الوزن: 80 كجم',
     knowledge: 'تمرين الضغط الكلاسيكي — 3 مجموعات',
   });
@@ -99,10 +99,10 @@ test('system prompt scopes topic and carries consistency rules', () => {
   assert.doesNotMatch(prompt, /موضوع السؤال: التغذية/);
 });
 
-test('assistant persona is fast and direct', () => {
+test('coach persona covers recovery and hydration scope', () => {
   const c = classifyTopic('أشرب مياه قد إيه في اليوم؟');
-  const prompt = buildSystemPrompt('assistant', c);
-  assert.match(prompt, /مساعد فورمة الذكي/);
+  const prompt = buildSystemPrompt(c);
+  assert.match(prompt, /كوتش فورمة FORMA/);
   assert.match(prompt, /النوم والاستشفاء والترطيب/);
 });
 
