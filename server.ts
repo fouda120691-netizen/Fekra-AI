@@ -13,10 +13,12 @@ import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import {
   classifyTopic,
   buildSystemPrompt,
+  normalizeArabic,
   TOPIC_LABELS_AR,
   OFFTOPIC_REDIRECT_AR,
   type CoachTopic,
 } from './src/lib/coach-routing';
+import { selectKnowledge } from './src/lib/coach-knowledge';
 import { ALL_EXERCISES } from './src/data/exercises-data';
 import {
   BREAKFAST_OPTIONS,
@@ -417,10 +419,14 @@ function nutritionKnowledge(): string {
   ].join('\n');
 }
 
-function knowledgeForTopics(topics: CoachTopic[]): string | undefined {
+function knowledgeForTopics(topics: CoachTopic[], message = ''): string | undefined {
   const parts: string[] = [];
   if (topics.includes('training')) parts.push(exerciseKnowledge());
   if (topics.includes('nutrition')) parts.push(nutritionKnowledge());
+  // Evidence-based slices relevant to this exact question (ISSN/ACSM/
+  // meta-analyses), capped inside selectKnowledge for the token budget.
+  const evidence = selectKnowledge(topics, message);
+  if (evidence) parts.push(`معرفة علمية موثقة (اعتمد على أرقامها ومداها، واذكر أنها تقديرية):\n${evidence}`);
   return parts.length ? parts.join('\n\n') : undefined;
 }
 
@@ -786,6 +792,49 @@ function generateRichCoachAnswer(message: string, userData: any = {}): { reply: 
   } = userData;
 
   const msg = (message || '').toLowerCase();
+  const norm = normalizeArabic(message || '');
+
+  // 0. KNOWLEDGE-DRIVEN SUB-INTENTS (evidence slices, on-topic by routing)
+  // These run before the broad diet/gym branches so specific questions
+  // (pre/post-workout food, creatine, protein dose, Ramadan, volume,
+  // deload/sleep) get the documented numbers instead of generic advice.
+  const knowledgeReply = (domain: string, title: string): { reply: string; domain: string } | null => {
+    const classification = classifyTopic(message || '');
+    const evidence = selectKnowledge(classification.topics, message || '');
+    if (!evidence) return null;
+    return {
+      domain,
+      reply: `[تصنيف الاستفسار: ${domain}]\n${title}\n\n${evidence}\n\n💡 الأرقام دي مدى تقديري لبالغين أصحاء وبتتظبط على وزنك وهدفك واستجابتك — قولي وزنك وهدفك وأحسبهالك بدقة أكتر.`,
+    };
+  };
+  if (/(اكل|افطر|اتغدي|اتعشي|وجبه|سناك|اشرب).{0,24}(قبل|بعد) التمرين|(قبل|بعد) التمرين.{0,24}(اكل|افطر|وجبه|بروتين)/.test(norm)) {
+    const r = knowledgeReply('🥗 أنظمة الدايت والنظام الغذائي المصري', '🍽️ **أكل قبل/بعد التمرين — التوقيت والكميات بالأدلة:**');
+    if (r) return r;
+  }
+  if (/كرياتين|مكمل|كافيين|بري ورك|حوارق|bcaa/.test(norm)) {
+    const r = knowledgeReply('🥗 أنظمة الدايت والنظام الغذائي المصري', '🧪 **المكملات بمستوى الدليل العلمي:**');
+    if (r) return r;
+  }
+  if (/رمضان|سحور|صيام/.test(norm)) {
+    const r = knowledgeReply('🥗 أنظمة الدايت والنظام الغذائي المصري', '🌙 **خطة رمضان: أكل وتمرين واستشفاء:**');
+    if (r) return r;
+  }
+  if (/بروتين.*(قد ايه|كام|احتياج|جرام)|احتياج.*بروتين/.test(norm)) {
+    const r = knowledgeReply('🥗 أنظمة الدايت والنظام الغذائي المصري', `🥩 **احتياجك من البروتين (وزنك المسجل ${weight} كجم):**\nهدفك العملي حوالين ${Math.round(weight * 1.6)}-${Math.round(weight * 2.2)} جم/يوم لبناء العضلات، ويزيد في عجز السعرات.`);
+    if (r) return r;
+  }
+  if (/مجموع.*(اسبوع|عضله|صدر|ظهر|رجل)|حجم تدريبي|اوفرلود|زياده الحمل|كام مره.*عضله|تكرار.*عضله/.test(norm)) {
+    const r = knowledgeReply('🏋️ تمارين وتكنيك الجيم والحركة', '📈 **الحجم والتكرار وزيادة الحمل بالأرقام:**');
+    if (r) return r;
+  }
+  if (/ديلود|اسبوع خفيف|نوم|استشفاء|وجع العضلات|دومز|عضلاتي وجعاني/.test(norm)) {
+    const r = knowledgeReply('🌙 النوم والاستشفاء والترطيب', '🌙 **النوم والاستشفاء والديلود:**');
+    if (r) return r;
+  }
+  if (/مياه|ميه|ترطيب|اشرب قد ايه/.test(norm) && !/(تمرين|جيم|سكوات)/.test(norm)) {
+    const r = knowledgeReply('🌙 النوم والاستشفاء والترطيب', '💧 **الترطيب بالأرقام:**');
+    if (r) return r;
+  }
 
   // Keyword Matching for Diet vs Gym
   const isNutrition = /(أكل|دايت|سعر|بروتين|وجب|فول|بيض|عيش|سلط|جوع|شبع|مطبخ|مشروب|مياه|ماء|كارب|دهون|سعرات|فطار|غدا|عشا|سناك|مشتريات|سوبرماركت|وزن ثابت|ثبات وزن|مكمل|كرياتين)/i.test(msg);
@@ -1473,7 +1522,7 @@ app.post('/api/coach/chat', async (req: Request, res: Response) => {
   const domainTag = TOPIC_LABELS_AR[classification.topic];
   const systemInstruction = buildSystemPrompt('coach', classification, {
     userSummary: userSummaryFrom(userData),
-    knowledge: knowledgeForTopics(classification.topics),
+    knowledge: knowledgeForTopics(classification.topics, message),
   });
 
   const contents: any[] = [];
@@ -1596,6 +1645,11 @@ function generateSmartGeminiFallback(query: string): string {
 • **الأمان المفصلي:** تثبيت المفاصل المجاورة وتجنب الأوزان الزائدة على حساب التكنيك لتقليل الحمل على الأربطة والأوتار.`;
   }
 
+  const evidence = selectKnowledge(classifyTopic(query).topics, query);
+  if (evidence) {
+    return `🧬 **إجابة علمية موثقة من مساعد فورمة:**\n\n${evidence}`;
+  }
+
   return `🧬 **التحليل العلمي المباشر من روبوت Gemini:**
 بناءً على استفسارك: "${query}"
 • **الأساس البيولوجي:** ترتبط استجابة الجسم الخلوية بتوازن مسارات تخليق البروتين العضلي (mTORC1) مقابل كفاءة إنتاج الطاقة من الـ ATP والجليكوجين.
@@ -1628,7 +1682,7 @@ app.post('/api/gemini/chat', async (req: Request, res: Response) => {
   const domainTag = TOPIC_LABELS_AR[classification.topic];
   const systemInstruction = buildSystemPrompt('assistant', classification, {
     userSummary: userSummaryFrom(userData),
-    knowledge: knowledgeForTopics(classification.topics),
+    knowledge: knowledgeForTopics(classification.topics, message),
   });
 
   const contents: any[] = [];

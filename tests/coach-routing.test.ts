@@ -18,6 +18,16 @@ test('diet question stays nutrition', () => {
   assert.deepEqual(c.topics, ['nutrition']);
 });
 
+test('pre-workout breakfast question is nutrition, not training', () => {
+  const c = classifyTopic('أفطر إيه قبل التمرين؟');
+  assert.equal(c.topic, 'nutrition');
+});
+
+test('post-workout food question is nutrition first', () => {
+  const c = classifyTopic('آكل إيه بعد التمرين عشان البروتين؟');
+  assert.equal(c.topic, 'nutrition');
+});
+
 test('supplement question is nutrition, not training', () => {
   const c = classifyTopic('الكرياتين آخده إمتى وبجرعة قد إيه؟');
   assert.equal(c.topic, 'nutrition');
@@ -94,4 +104,65 @@ test('assistant persona is fast and direct', () => {
   const prompt = buildSystemPrompt('assistant', c);
   assert.match(prompt, /مساعد فورمة الذكي/);
   assert.match(prompt, /النوم والاستشفاء والترطيب/);
+});
+
+import { selectKnowledge } from '../src/lib/coach-knowledge.ts';
+
+test('creatine timing question is nutrition with supplement knowledge', () => {
+  const c = classifyTopic('آخد الكرياتين قبل التمرين ولا بعده؟');
+  assert.equal(c.topic, 'nutrition');
+  const k = selectKnowledge(c.topics, 'آخد الكرياتين قبل التمرين ولا بعده؟');
+  assert.match(k || '', /3-5 جم يومياً/);
+});
+
+test('protein dose question gets ISSN range', () => {
+  const q = 'محتاج بروتين قد إيه في اليوم عشان أبني عضلات؟';
+  const c = classifyTopic(q);
+  assert.equal(c.topic, 'nutrition');
+  assert.match(selectKnowledge(c.topics, q) || '', /1\.4-2\.0 جم\/كجم/);
+});
+
+test('volume question is training with set ranges', () => {
+  const q = 'أعمل كام مجموعة للصدر في الأسبوع؟';
+  const c = classifyTopic(q);
+  assert.equal(c.topic, 'training');
+  assert.match(selectKnowledge(c.topics, q) || '', /مجموعات فعالة لكل عضلة/);
+});
+
+test('squat technique question carries squat cues, not diet', () => {
+  const q = 'إزاي أعمل سكوات صح؟';
+  const c = classifyTopic(q);
+  const k = selectKnowledge(c.topics, q) || '';
+  assert.match(k, /تكنيك التمرين المطلوب/);
+  assert.doesNotMatch(k, /جبنة قريش/);
+});
+
+test('ramadan suhoor question gets ramadan slice', () => {
+  const q = 'آكل إيه في السحور في رمضان عشان أحافظ على عضلاتي؟';
+  const c = classifyTopic(q);
+  assert.equal(c.topic, 'nutrition');
+  assert.match(selectKnowledge(c.topics, q) || '', /السحور متأخر/);
+});
+
+test('sleep question is recovery with sleep guidance', () => {
+  const q = 'بنوم 5 ساعات وعضلاتي وجعاني على طول';
+  const c = classifyTopic(q);
+  assert.equal(c.topic, 'recovery');
+  assert.match(selectKnowledge(c.topics, q) || '', /7-9 ساعات/);
+});
+
+test('mixed question carries both topics and both knowledge cores', () => {
+  const q = 'أتمرن صدر إزاي وآكل إيه بعد التمرين؟';
+  const c = classifyTopic(q);
+  assert.ok(c.topics.includes('training'));
+  assert.ok(c.topics.includes('nutrition'));
+  const k = selectKnowledge(c.topics, q) || '';
+  assert.match(k, /توقيت الأكل حوالين التمرين|السعرات والماكروز/);
+});
+
+test('knowledge selection is token-capped', () => {
+  const q = 'عايز أعرف كل حاجة عن البروتين والكرياتين والسعرات والفول والتمرين والمجموعات والنوم والمياه';
+  const c = classifyTopic(q);
+  const k = selectKnowledge(c.topics, q) || '';
+  assert.ok(k.length < 6000, `knowledge too long: ${k.length}`);
 });

@@ -71,7 +71,10 @@ const TOPIC_RULES: Record<Exclude<CoachTopic, 'offtopic'>, KeywordRule[]> = {
   ],
   nutrition: [
     rule('دايت|نظام غذائي|رجيم|تخسيس|تنشيف|زياده وزن|تضخيم', 2),
-    rule('اكل|وجبه|وجبات|فطار|غدا|عشا|سناك|سحور|افطار', 2),
+    rule('اكل|وجبه|وجبات|فطار|افطر|غدا|اتغدي|عشا|اتعشي|سناك|سحور|افطار', 2),
+    // «أفطر/آكل إيه قبل/بعد التمرين؟» is a food question that merely
+    // mentions training as timing — nutrition must outrank training here.
+    rule('(اكل|افطر|اتغدي|اتعشي|وجبه|سناك|اشرب|قهوه|كرياتين|بروتين)[^؟?]{0,24}(قبل|بعد) التمرين', 3),
     rule('سعرات|كالوري|بروتين|كارب|نشويات|دهون|ماكروز|الياف|سكر', 2),
     rule('فول|بيض|جبنه قريش|فراخ|صدور|لحمه|سمك|تونه|رز|عيش|شوفان|بطاطس|سلطه|زبادي|لبن|فاكهه|خضار', 1),
     rule('جوع|شبع|اشتهاء|حلويات|مشروبات غازيه', 1),
@@ -91,7 +94,7 @@ const TOPIC_RULES: Record<Exclude<CoachTopic, 'offtopic'>, KeywordRule[]> = {
   ],
   app: [
     rule('التطبيق|الابلكيشن|ابليكيشن|فورمه|forma', 2),
-    rule('اشتراك|باقه|باقات|برو|في اي بي|vip|pro|سعر الاشتراك|ادفع ازاي|انستاباي|فودافون كاش', 2),
+    rule('اشتراك|باقه|باقات|باقه البرو|اشتراك البرو|في اي بي|vip|سعر الاشتراك|ادفع ازاي|انستاباي|فودافون كاش', 2),
     rule('حسابي|تسجيل الدخول|اسجل|كلمه السر|الباسورد|حذف الحساب|الملف الشخصي', 2),
     rule('المتتبع|عداد المياه|عداد النوم|احسب سعراتي في التطبيق|مؤشر كتله|bmi في التطبيق', 1),
     rule('اشعارات|تنبيهات|الوضع الليلي|الثيم|اللغه', 1),
@@ -166,7 +169,7 @@ export function classifyTopic(
     const primary = ranked[0][0];
     // Mixed: a second topic with a real signal (≥2 and at least half the top).
     const topics = ranked
-      .filter(([, s], i) => i === 0 || (s >= 2 && s >= ranked[0][1] / 2))
+      .filter(([, s], i) => i === 0 || (s >= 2 && s >= ranked[0][1] * 0.4))
       .map(([t]) => t);
     return { topic: primary, topics, scores, inherited: false };
   }
