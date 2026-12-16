@@ -21,7 +21,9 @@ export type GatedFeature =
   | 'vault_commands'
   | 'meal_alternatives_full'
   | 'bioscience_lab'
-  | 'strength_analytics';
+  | 'strength_analytics'
+  | 'rest_timer'
+  | 'macro_calculator';
 
 export interface SubscriptionPlanConfig {
   id: SubscriptionTier;
@@ -46,15 +48,15 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTier, SubscriptionPlanConfig
     yearlyPriceEGP: 0,
     badgeText: 'مجانية',
     featuresAr: [
-      'خطة الدايت المصري الأساسية وحساب السعرات والماكروز',
+      'خطة الدايت المصري الأساسية (وجبتان في كل قسم)',
       'متابعة شرب المياه اليومي والنوم والتمارين الأساسية',
-      'بديلان مصريان لكل وجبة (بدون استخدام أدوات الذكاء الاصطناعي)',
-      'مؤقت الراحة التفاعلي وتحديات الأسبوع الرياضية',
+      'بديلان مصريان لكل وجبة و3 تمارين من كل قائمة (جيم/منزل)',
+      'تحديات الأسبوع الرياضية ومتابعة الماء والنوم',
     ],
     limitsAr: [
-      'كوتش فورمة FORMA الذكي لباقتي Pro و VIP فقط',
-      'خزنة الـ 10 أوامر الكاملة والبدائل 3–5 لباقة Pro',
-      'سجل تطور الأوزان والقوة (1RM) لباقة Pro',
+      'كوتش فورمة FORMA الذكي وحاسبة السعرات والماكروز لباقتي Pro و VIP',
+      '5 وجبات في كل قسم و7 تمارين من كل قائمة لباقة Pro',
+      'كل الوجبات والتمارين الـ 10 ومؤقت الراحة التفاعلي لباقة VIP',
       'مختبر العلوم الحيوية (PubChem & PubMed) لباقة VIP',
     ],
   },
@@ -70,11 +72,12 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTier, SubscriptionPlanConfig
     featuresAr: [
       'محادثات غير محدودة مع كوتش فورمة FORMA الذكي',
       'خزنة الـ 10 أوامر الاحترافية كاملة للدايت والتمارين',
-      'جميع بدائل الوجبات المصرية الـ 5 في كل قسم',
+      '5 وجبات و5 بدائل مصرية في كل قسم + حاسبة السعرات والماكروز',
+      '7 تمارين من كل قائمة (جيم ومنزل) وسجل الأوزان والقوة',
       'تحليلات تطور الأوزان والقوة الأسبوعية المتقدمة',
     ],
     limitsAr: [
-      'مختبر العلوم الحيوية (PubChem & PubMed) لباقة VIP',
+      'كل الوجبات والتمارين الـ 10 ومؤقت الراحة ومختبر العلوم الحيوية لباقة VIP',
     ],
   },
   vip: {
@@ -86,7 +89,8 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTier, SubscriptionPlanConfig
     yearlyPriceEGP: 2199,
     badgeText: 'النخبة VIP',
     featuresAr: [
-      'جميع مزايا باقة Pro الاحترافية بلا قيود',
+      'جميع مزايا باقة Pro بلا قيود: كل الوجبات و10 تمارين جيم + 10 منزل',
+      'مؤقت الراحة التفاعلي بين المجموعات',
       'دخول كامل لمختبر العلوم الحيوية (PubChem & PubMed)',
       'أولوية تفعيل وتجديد فوري مع متابعة الإدارة المباشرة',
       'وصول مبكر لجميع الميزات والتحليلات العلمية الجديدة',
@@ -339,6 +343,15 @@ export function canAccessFeature(
     return { allowed: true, effectiveTier };
   }
 
+  if (feature === 'rest_timer') {
+    return {
+      allowed: false,
+      effectiveTier,
+      requiredTier: 'vip',
+      reason: 'مؤقت الراحة التفاعلي بين المجموعات متاح لمشتركي باقة VIP النخبة فقط.',
+    };
+  }
+
   if (feature === 'bioscience_lab') {
     return {
       allowed: false,
@@ -381,6 +394,15 @@ export function canAccessFeature(
     };
   }
 
+  if (feature === 'macro_calculator') {
+    return {
+      allowed: false,
+      effectiveTier: 'free',
+      requiredTier: 'pro',
+      reason: 'حاسبة الماكروز والسعرات التفاعلية متاحة لمشتركي باقة Pro الاحترافية و VIP النخبة فقط.',
+    };
+  }
+
   if (feature === 'strength_analytics') {
     return {
       allowed: false,
@@ -400,6 +422,24 @@ export function getMaxUnlockedAlternatives(tier: SubscriptionTier): number {
 export function isMealAlternativeUnlocked(tier: SubscriptionTier, indexZeroBased: number): boolean {
   if (tier === 'pro' || tier === 'vip') return true;
   return indexZeroBased >= 0 && indexZeroBased < FREE_MEAL_ALTERNATIVES_LIMIT;
+}
+
+/** Tier allowances (owner/super_admin resolves to vip, so full access). */
+export function getMaxUnlockedExercises(tier: SubscriptionTier): number {
+  return tier === 'vip' ? 10 : tier === 'pro' ? 7 : 3;
+}
+
+export function getMaxUnlockedMeals(tier: SubscriptionTier): number {
+  return tier === 'vip' ? Number.POSITIVE_INFINITY : tier === 'pro' ? 5 : 2;
+}
+
+/** Which tier unlocks the item at this zero-based index, given free/pro allowances. */
+export function requiredTierForIndex(
+  indexZeroBased: number,
+  freeAllowance: number,
+  proAllowance: number
+): 'pro' | 'vip' {
+  return indexZeroBased < proAllowance ? 'pro' : 'vip';
 }
 
 export function isVaultCommandUnlocked(tier: SubscriptionTier, commandId?: number): boolean {

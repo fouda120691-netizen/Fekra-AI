@@ -36,6 +36,7 @@ import { UserStats, formatGoalLabel } from '../utils/fitness-calculator';
 import { useAuth } from '../context/AuthContext';
 import { RamadanModeToggle } from './RamadanModeToggle';
 import { useRamadanMode } from '../utils/ramadan-mode';
+import { getMaxUnlockedExercises, requiredTierForIndex } from '../utils/subscription';
 
 interface GymPageProps {
   userStats: UserStats;
@@ -52,10 +53,12 @@ export const GymPage: React.FC<GymPageProps> = ({
   onOpenProfile,
   onRequireUpgrade,
 }) => {
-  const { checkFeatureAccess } = useAuth();
+  const { checkFeatureAccess, effectiveTier } = useAuth();
   const [ramadanMode] = useRamadanMode();
   const strengthAccess = checkFeatureAccess('strength_analytics');
   const aiAccess = checkFeatureAccess('ai_chat');
+  const timerAccess = checkFeatureAccess('rest_timer');
+  const maxUnlockedExercises = getMaxUnlockedExercises(effectiveTier);
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'home' | 'gym'>('gym');
   const [selectedMuscle, setSelectedMuscle] = useState<string>('الكل');
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
@@ -313,6 +316,7 @@ export const GymPage: React.FC<GymPageProps> = ({
           ].map((tab) => {
             const isActive = gymSubTab === tab.id;
             const isLockedTracker = tab.id === 'tracker' && !strengthAccess.allowed;
+            const isLockedTimer = tab.id === 'timer' && !timerAccess.allowed;
             return (
               <button
                 key={tab.id}
@@ -324,6 +328,12 @@ export const GymPage: React.FC<GymPageProps> = ({
                 }`}
               >
                 <span>{tab.label}</span>
+                {isLockedTimer && (
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-orange-500/20 text-orange-300 border border-orange-500/40 text-[10px] font-black">
+                    <Lock className="w-2.5 h-2.5" />
+                    VIP
+                  </span>
+                )}
                 {isLockedTracker && (
                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-orange-500/20 text-orange-300 border border-orange-500/40 text-[10px] font-black">
                     <Lock className="w-2.5 h-2.5" />
@@ -454,11 +464,15 @@ export const GymPage: React.FC<GymPageProps> = ({
 
           {/* Exercise Grid with Cartoon Illustrations */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-5">
-            {filteredExercises.map((ex) => (
+            {filteredExercises.map((ex) => {
+              const categoryIndex = (ex.category === 'home' ? HOME_EXERCISES : GYM_EXERCISES).findIndex((e) => e.id === ex.id);
+              const isLocked = categoryIndex >= maxUnlockedExercises;
+              const requiredTier = requiredTierForIndex(categoryIndex, 3, 7);
+              return (
               <button
                 key={ex.id}
                 type="button"
-                onClick={() => setSelectedExercise(ex)}
+                onClick={() => isLocked ? onRequireUpgrade?.(`هذا التمرين متاح في باقة ${requiredTier === 'vip' ? 'VIP النخبة' : 'Pro الاحترافية'}. باقتك الحالية تفتح أول ${maxUnlockedExercises} تمارين من كل قائمة.`) : setSelectedExercise(ex)}
                 className="text-right cursor-pointer group p-4 rounded-3xl bg-[#111114] border border-white/[0.08] hover:border-orange-500/50 transition-all duration-300 shadow-[0_8px_24px_rgba(0,0,0,0.5)] hover:shadow-[0_12px_32px_rgba(163,230,53,0.12)] flex flex-col justify-between overflow-hidden"
               >
                 {/* People-training photo matched to this exercise */}
@@ -467,9 +481,15 @@ export const GymPage: React.FC<GymPageProps> = ({
                     src={EXERCISE_PEOPLE_IMAGES[ex.id]}
                     alt={ex.nameAr}
                     loading="lazy"
-                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    className={`absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${isLocked ? 'blur-md scale-110' : ''}`}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                  {isLocked && (
+                    <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/65 text-orange-300 border border-orange-500/50 text-[10px] font-black backdrop-blur-sm">
+                      <Lock className="w-3 h-3" />
+                      {requiredTier === 'vip' ? 'VIP' : 'Pro'}
+                    </span>
+                  )}
                   <span className="absolute bottom-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-black/60 text-white border border-white/20 backdrop-blur-sm">
                     {ex.category === 'home' ? 'تمرين منزلي 🏠' : 'تمرين جيم 🏋️'}
                   </span>
@@ -486,12 +506,12 @@ export const GymPage: React.FC<GymPageProps> = ({
                       </span>
                     </div>
 
-                    <h3 className="text-base font-bold text-[#F8F7F4] group-hover:text-orange-300 transition truncate">
+                    <h3 className={`text-base font-bold text-[#F8F7F4] group-hover:text-orange-300 transition truncate ${isLocked ? 'blur-sm select-none' : ''}`}>
                       {ex.nameAr}
                     </h3>
-                    <div className="text-[11px] font-mono text-stone-500 mb-2 truncate">{ex.nameEn}</div>
+                    <div className={`text-[11px] font-mono text-stone-500 mb-2 truncate ${isLocked ? 'blur-sm select-none' : ''}`}>{ex.nameEn}</div>
 
-                    <div className="text-xs text-stone-300 space-y-0.5">
+                    <div className={`text-xs text-stone-300 space-y-0.5 ${isLocked ? 'blur-sm select-none' : ''}`}>
                       <div>
                         <strong className="text-red-400">العضلة:</strong> {ex.targetMuscle}
                       </div>
@@ -503,11 +523,12 @@ export const GymPage: React.FC<GymPageProps> = ({
                 </div>
 
                 <div className="w-full mt-4 pt-3 border-t border-white/[0.07] flex items-center justify-between text-xs text-orange-400 font-bold group-hover:text-orange-300">
-                  <span>عرض خطوات الحركة والتنفس والبدائل</span>
+                  <span>{isLocked ? `افتح بباقة ${requiredTier === 'vip' ? 'VIP' : 'Pro'} 🔒` : 'عرض خطوات الحركة والتنفس والبدائل'}</span>
                   <span className="text-lg">←</span>
                 </div>
               </button>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -559,7 +580,26 @@ export const GymPage: React.FC<GymPageProps> = ({
       )}
 
       {/* VIEW 3: REST TIMER */}
-      {gymSubTab === 'timer' && (
+      {gymSubTab === 'timer' && !timerAccess.allowed && (
+        <div className="max-w-xl mx-auto p-6 sm:p-10 rounded-3xl bg-gradient-to-br from-[#181113] via-[#111115] to-[#0B0B0E] border border-orange-500/35 shadow-[0_20px_60px_rgba(0,0,0,0.7)] text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-600 to-orange-500 flex items-center justify-center mx-auto shadow-[0_10px_30px_rgba(101,163,13,0.4)] border border-orange-300/30">
+            <Lock className="w-7 h-7 text-white" />
+          </div>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-orange-500/15 border border-orange-500/35 text-orange-300 text-xs font-black">
+            <Crown className="w-3.5 h-3.5" />
+            <span>ميزة حصرية لباقة VIP النخبة</span>
+          </div>
+          <h3 className="text-xl sm:text-2xl font-black text-[#F8F7F4]">مؤقت الراحة التفاعلي بين المجموعات</h3>
+          <p className="text-xs sm:text-sm text-stone-400 max-w-xl mx-auto leading-relaxed">{timerAccess.reason}</p>
+          <div className="pt-2">
+            <button type="button" onClick={() => onRequireUpgrade?.(timerAccess.reason)} className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-red-600 via-orange-600 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white font-black text-sm shadow-[0_8px_28px_rgba(132,204,22,0.4)] transition cursor-pointer">
+              <Crown className="w-4 h-4" />
+              <span>ترقية إلى باقة VIP لفتح مؤقت الراحة</span>
+            </button>
+          </div>
+        </div>
+      )}
+      {gymSubTab === 'timer' && timerAccess.allowed && (
         <div className="max-w-xl mx-auto p-6 sm:p-8 rounded-3xl bg-[#111114] border border-orange-500/30 shadow-[0_20px_50px_rgba(0,0,0,0.75)] text-center space-y-6">
           <div className="flex items-center justify-center gap-2 text-orange-400">
             <Clock className="w-6 h-6 text-red-500" />

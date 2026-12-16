@@ -301,29 +301,6 @@ export default function App() {
         </button>
       </div>
 
-      {/* Mobile-only compact AI action buttons (phones): same handlers as desktop */}
-      <div className="sm:hidden fixed bottom-28 left-4 z-30">
-        <button
-          type="button"
-          onClick={() => handleOpenCoach()}
-          aria-label="كوتش فورمة FORMA"
-          title={
-            effectiveTier === 'free'
-              ? 'كوتش فورمة FORMA متاح لمشتركي باقة Pro و VIP فقط'
-              : 'افتح كوتش فورمة FORMA'
-          }
-          className="relative w-13 h-13 rounded-full bg-gradient-to-r from-red-700 via-red-600 to-orange-500 hover:from-red-600 hover:via-orange-600 hover:to-amber-500 text-white shadow-[0_10px_28px_rgba(101,163,13,0.5)] border border-orange-400/35 active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center"
-        >
-          <Flame className="w-6 h-6 fill-white/90 text-white" />
-          {effectiveTier === 'free' && (
-            <span className="absolute -top-1.5 -right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/70 text-amber-200 border border-amber-300/40 text-[9px] font-black">
-              <Lock className="w-2.5 h-2.5" />
-              Pro
-            </span>
-          )}
-        </button>
-      </div>
-
       {/* Bottom navigation (mobile): reference-style pill with center coach action */}
       <nav className="sm:hidden fixed bottom-4 inset-x-3 z-40 forma-bottom-nav rounded-full px-2 py-2" aria-label="التنقل الرئيسي">
         <div className="flex items-end justify-around">

@@ -49,6 +49,8 @@ import { useAuth } from '../context/AuthContext';
 import {
   getMaxUnlockedAlternatives,
   isMealAlternativeUnlocked,
+  getMaxUnlockedMeals,
+  requiredTierForIndex,
 } from '../utils/subscription';
 import { RamadanModeToggle } from './RamadanModeToggle';
 import { useRamadanMode } from '../utils/ramadan-mode';
@@ -75,6 +77,8 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
   const aiAccess = checkFeatureAccess('ai_chat');
   const fullAlternativesAccess = checkFeatureAccess('meal_alternatives_full');
   const maxUnlockedAlternatives = getMaxUnlockedAlternatives(effectiveTier);
+  const calculatorAccess = checkFeatureAccess('macro_calculator');
+  const maxUnlockedMeals = getMaxUnlockedMeals(effectiveTier);
   const [selectedMealCategory, setSelectedMealCategory] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack'>('lunch');
   const [selectedAlternativeIndex, setSelectedAlternativeIndex] = useState<number>(0);
   const [showAllAlternativesGrid, setShowAllAlternativesGrid] = useState<boolean>(false);
@@ -433,6 +437,12 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
             >
               <Icon className="w-4 h-4" />
               <span>{tab.label}</span>
+              {tab.id === 'calculator' && !calculatorAccess.allowed && (
+                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-orange-500/20 text-orange-300 border border-orange-500/40 text-[10px] font-black">
+                  <Lock className="w-2.5 h-2.5" />
+                  Pro
+                </span>
+              )}
             </button>
           );
         })}
@@ -679,7 +689,7 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
                     }`}
                   >
                     {ALT_MEAL_IMAGES[alt.id] && (
-                      <img src={ALT_MEAL_IMAGES[alt.id]} alt={alt.name} className="w-full h-16 object-cover rounded-lg mb-2" loading="lazy" />
+                      <img src={ALT_MEAL_IMAGES[alt.id]} alt={alt.name} className={`w-full h-16 object-cover rounded-lg mb-2 ${!isUnlocked ? 'blur-md scale-105' : ''}`} loading="lazy" />
                     )}
                     <div className="flex items-center justify-between gap-1 mb-1">
                       <span className={`w-5 h-5 rounded-full text-[11px] font-black flex items-center justify-center border ${
@@ -702,7 +712,7 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
                       )}
                     </div>
 
-                    <div className={`text-xs font-bold line-clamp-2 leading-snug ${!isUnlocked ? 'text-stone-400' : 'text-[#F8F7F4]'}`}>
+                    <div className={`text-xs font-bold line-clamp-2 leading-snug ${!isUnlocked ? 'text-stone-400 blur-sm select-none' : 'text-[#F8F7F4]'}`}>
                       {alt.name}
                     </div>
 
@@ -921,17 +931,29 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {currentOptions.map((food, idx) => (
+              {currentOptions.map((food, idx) => {
+                const isLocked = idx >= maxUnlockedMeals;
+                const requiredTier = requiredTierForIndex(idx, 2, 5);
+                return (
                 <div
                   key={food.id}
-                  className="rounded-2xl bg-[#111114] border border-white/[0.08] hover:border-orange-500/40 transition duration-300 shadow-md flex flex-col justify-between group overflow-hidden"
+                  onClick={isLocked ? () => onRequireUpgrade?.(`هذه الوجبة متاحة في باقة ${requiredTier === 'vip' ? 'VIP النخبة' : 'Pro الاحترافية'}. باقتك الحالية تفتح أول ${maxUnlockedMeals} وجبات في كل قسم.`) : undefined}
+                  className={`rounded-2xl bg-[#111114] border border-white/[0.08] hover:border-orange-500/40 transition duration-300 shadow-md flex flex-col justify-between group overflow-hidden ${isLocked ? 'cursor-pointer' : ''}`}
                 >
+                  <div className="relative overflow-hidden">
                   <img
                     src={FOOD_ITEM_IMAGES[food.id] || MEAL_HERO_IMAGES[selectedMealCategory]}
                     alt={food.name}
-                    className="w-full h-32 object-cover"
+                    className={`w-full h-32 object-cover ${isLocked ? 'blur-md scale-110' : ''}`}
                     loading="lazy"
                   />
+                  {isLocked && (
+                    <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/65 text-orange-300 border border-orange-500/50 text-[10px] font-black backdrop-blur-sm">
+                      <Lock className="w-3 h-3" />
+                      {requiredTier === 'vip' ? 'VIP' : 'Pro'}
+                    </span>
+                  )}
+                  </div>
                   <div className="p-5 flex flex-col justify-between flex-1">
                   <div>
                     {/* Header */}
@@ -940,18 +962,18 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
                         <span className="w-6 h-6 rounded-lg bg-red-600/20 text-red-300 text-xs font-black flex items-center justify-center border border-red-500/30">
                           {idx + 1}
                         </span>
-                        <h4 className="text-sm font-bold text-[#F8F7F4] group-hover:text-orange-300 transition">
+                        <h4 className={`text-sm font-bold text-[#F8F7F4] group-hover:text-orange-300 transition ${isLocked ? 'blur-sm select-none' : ''}`}>
                           {food.name}
                         </h4>
                       </div>
                     </div>
 
-                    <div className="text-[11px] text-stone-400 mb-2">
+                    <div className={`text-[11px] text-stone-400 mb-2 ${isLocked ? 'blur-sm select-none' : ''}`}>
                       الكمية المقترحة: <strong className="text-stone-200">{food.portion}</strong>
                     </div>
 
                     {/* Macro summary */}
-                    <div className="grid grid-cols-4 gap-1 p-2 rounded-xl bg-[#0B0B0E] border border-white/[0.06] text-center text-[10px] mb-3">
+                    <div className={`grid grid-cols-4 gap-1 p-2 rounded-xl bg-[#0B0B0E] border border-white/[0.06] text-center text-[10px] mb-3 ${isLocked ? 'blur-sm select-none' : ''}`}>
                       <div>
                         <span className="text-stone-500 block">سعرات</span>
                         <strong className="text-orange-400 font-mono tabular-nums">{food.calories}</strong>
@@ -970,10 +992,13 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
                       </div>
                     </div>
 
-                    <p className="text-xs text-stone-400 leading-relaxed">{food.notes}</p>
+                    <p className={`text-xs text-stone-400 leading-relaxed ${isLocked ? 'blur-sm select-none' : ''}`}>{food.notes}</p>
+                    {isLocked && (
+                      <div className="mt-3 text-[11px] font-black text-orange-300">افتح بباقة {requiredTier === 'vip' ? 'VIP' : 'Pro'} 🔒</div>
+                    )}
                   </div>
 
-                  {food.badge && (
+                  {food.badge && !isLocked && (
                     <div className="mt-3 pt-2 border-t border-white/[0.07] flex items-center justify-between text-[11px]">
                       <span className="text-orange-400 font-semibold">{food.badge}</span>
                       <button
@@ -987,14 +1012,34 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
                   )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 2: MACRO CALCULATOR */}
-      {activeSubTab === 'calculator' && (
+      {/* TAB 2: MACRO CALCULATOR (Pro & VIP only) */}
+      {activeSubTab === 'calculator' && !calculatorAccess.allowed && (
+        <div className="max-w-xl mx-auto p-6 sm:p-10 rounded-3xl bg-gradient-to-br from-[#181113] via-[#111115] to-[#0B0B0E] border border-orange-500/35 shadow-[0_20px_60px_rgba(0,0,0,0.7)] text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-600 to-orange-500 flex items-center justify-center mx-auto shadow-[0_10px_30px_rgba(101,163,13,0.4)] border border-orange-300/30">
+            <Lock className="w-7 h-7 text-white" />
+          </div>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-orange-500/15 border border-orange-500/35 text-orange-300 text-xs font-black">
+            <Crown className="w-3.5 h-3.5" />
+            <span>ميزة حصرية لباقة Pro الاحترافية و VIP النخبة</span>
+          </div>
+          <h3 className="text-xl sm:text-2xl font-black text-[#F8F7F4]">حاسبة الماكروز والسعرات التفاعلية</h3>
+          <p className="text-xs sm:text-sm text-stone-400 max-w-xl mx-auto leading-relaxed">{calculatorAccess.reason}</p>
+          <div className="pt-2">
+            <button type="button" onClick={() => onRequireUpgrade?.(calculatorAccess.reason)} className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-red-600 via-orange-600 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white font-black text-sm shadow-[0_8px_28px_rgba(132,204,22,0.4)] transition cursor-pointer">
+              <Crown className="w-4 h-4" />
+              <span>ترقية إلى باقة Pro لفتح الحاسبة</span>
+            </button>
+          </div>
+        </div>
+      )}
+      {activeSubTab === 'calculator' && calculatorAccess.allowed && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-5 rounded-2xl bg-[#111114] border border-orange-500/30 shadow-md">

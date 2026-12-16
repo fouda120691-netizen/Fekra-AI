@@ -219,7 +219,7 @@ function normalizeLoadedProfile(
       ? 'admin'
       : 'member',
     accountStatus: raw.accountStatus === 'suspended' && !bootstrapAdmin ? 'suspended' : 'active',
-    subscriptionTier: bootstrapAdmin
+    subscriptionTier: bootstrapAdmin || isAdminEmail(email)
       ? 'vip'
       : raw.subscriptionTier === 'vip' || raw.subscriptionTier === 'pro'
       ? raw.subscriptionTier
@@ -793,7 +793,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [isAdmin, profile?.accountStatus]);
 
   const effectiveTier = useMemo<SubscriptionTier>(() => {
-    if (isDevAdminPreview || isAdmin) return 'vip';
+    // Owner email always gets full access, even before the Firestore profile
+    // loads or if the email/password account is not yet verified. Admin
+    // dashboard privileges (isAdmin/isSuperAdmin) still require verification.
+    if (isDevAdminPreview || isAdmin || isAdminEmail(user?.email)) return 'vip';
     if (!user && autostartMode === 'vip') return 'vip';
     if (!user && autostartMode === 'pro') return 'pro';
     return getEffectiveTier(profile);
@@ -807,7 +810,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const checkFeatureAccess = useCallback(
     (feature: GatedFeature): FeatureAccessResult => {
-      if (isAdmin) {
+      if (isAdmin || isAdminEmail(user?.email)) {
         return { allowed: true, effectiveTier: 'vip' };
       }
       if (!user && (autostartMode === 'pro' || autostartMode === 'vip')) {
