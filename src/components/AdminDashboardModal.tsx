@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Shield,
   Users,
@@ -40,6 +40,7 @@ import {
   onSnapshot,
   updateDoc,
   setDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, isOfflineError } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
@@ -185,6 +186,23 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const [tierFilter, setTierFilter] = useState<'all' | 'free' | 'pro' | 'vip' | 'suspended'>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [adminFeedback, setAdminFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const feedbackRef = useRef<HTMLDivElement | null>(null);
+  const showAdminFeedback = (type: 'ok' | 'err', text: string) => {
+    setAdminFeedback({ type, text });
+    requestAnimationFrame(() =>
+      feedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    );
+  };
+  const describeAdminError = (err: unknown, actionAr: string): string => {
+    const code = (err as any)?.code || '';
+    if (code === 'permission-denied')
+      return `تعذر ${actionAr}: Firestore رفض الكتابة (permission-denied). غالباً قواعد الأمان المنشورة لا تسمح للأدمن بتحديث حسابات الأعضاء — انشر أحدث firestore.rules من Firebase Console ثم حاول مرة أخرى.`;
+    if (code === 'not-found')
+      return `تعذر ${actionAr}: مستند العضو أو الطلب غير موجود في Firestore.`;
+    if (isOfflineError(err))
+      return `تعذر ${actionAr}: لا يوجد اتصال بالإنترنت حالياً. تحقق من الاتصال وحاول مرة أخرى.`;
+    return `تعذر ${actionAr}. (${code || (err instanceof Error ? err.message : 'خطأ غير معروف')})`;
+  };
   const [rejectNotes, setRejectNotes] = useState<Record<string, string>>({});
   const [plans, setPlans] = useState<AppPlansSettings | null>(null);
   const [plansDraft, setPlansDraft] = useState<AppPlansSettings>(DEFAULT_APP_PLANS_SETTINGS);
@@ -706,21 +724,18 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
           prev.map((r) => (r.requestId === req.requestId ? { ...r, ...reqPatch } : r))
         );
       } else {
-        await updateDoc(doc(db, 'users', req.userId), userPatch);
-        await updateDoc(doc(db, 'subscriptionRequests', req.requestId), reqPatch);
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'users', req.userId), userPatch);
+        batch.update(doc(db, 'subscriptionRequests', req.requestId), reqPatch);
+        await batch.commit();
       }
 
       const summary = `قبول طلب ${req.userEmail} وتفعيل ${formatTierLabelAr(req.requestedTier)} (${req.durationDays} يوم)`;
       await writeAuditLog('approve_request', req.userId, req.userEmail, summary);
-      setAdminFeedback({ type: 'ok', text: summary });
+      showAdminFeedback('ok', `تم بنجاح: ${summary} — الحساب مفعّل الآن حتى ${new Date(nextExpiry).toLocaleDateString('ar-EG')}.`);
     } catch (err) {
-      if (!isOfflineError(err)) {
-        try {
-          handleFirestoreError(err, OperationType.UPDATE, `subscriptionRequests/${req.requestId}`);
-        } catch {
-          setAdminFeedback({ type: 'err', text: 'تعذر قبول الطلب وتحديث حساب العضو.' });
-        }
-      }
+      console.error('Approve request failed:', err);
+      showAdminFeedback('err', describeAdminError(err, 'قبول الطلب وتفعيل الاشتراك'));
     } finally {
       setBusyId(null);
     }
@@ -751,15 +766,10 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 
       const summary = `رفض طلب الاشتراك لـ ${req.userEmail} (${formatTierLabelAr(req.requestedTier)})`;
       await writeAuditLog('reject_request', req.userId, req.userEmail, summary);
-      setAdminFeedback({ type: 'ok', text: summary });
+      showAdminFeedback('ok', `تم بنجاح: ${summary}`);
     } catch (err) {
-      if (!isOfflineError(err)) {
-        try {
-          handleFirestoreError(err, OperationType.UPDATE, `subscriptionRequests/${req.requestId}`);
-        } catch {
-          setAdminFeedback({ type: 'err', text: 'تعذر رفض الطلب.' });
-        }
-      }
+      console.error('Reject request failed:', err);
+      showAdminFeedback('err', describeAdminError(err, 'رفض الطلب'));
     } finally {
       setBusyId(null);
     }
@@ -924,6 +934,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
           {/* Feedback Banner */}
           {adminFeedback && (
             <div
+              ref={feedbackRef}
               className={`flex items-center gap-2.5 p-3.5 rounded-xl text-xs border ${
                 adminFeedback.type === 'ok'
                   ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-200'

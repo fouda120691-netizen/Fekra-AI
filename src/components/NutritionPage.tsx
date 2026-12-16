@@ -268,10 +268,12 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <div className="text-xs bg-[#0B0B0E] px-3.5 py-2 rounded-xl border border-white/[0.08] text-stone-300">
-              سعراتك اليومية: <strong className="text-orange-400 font-bold font-mono tabular-nums">{targets.calories} سعرة</strong>
+              سعراتك اليومية: <strong className={`text-orange-400 font-bold font-mono tabular-nums ${!calculatorAccess.allowed ? 'blur-sm select-none' : ''}`}>{targets.calories} سعرة</strong>
+              {!calculatorAccess.allowed && <span className="ms-1.5 text-[10px] font-black text-orange-300">🔒 Pro</span>}
             </div>
             <div className="text-xs bg-[#0B0B0E] px-3.5 py-2 rounded-xl border border-white/[0.08] text-stone-300">
-              البروتين اليومي: <strong className="text-red-400 font-bold font-mono tabular-nums">{targets.proteinGrams} جم</strong>
+              البروتين اليومي: <strong className={`text-red-400 font-bold font-mono tabular-nums ${!calculatorAccess.allowed ? 'blur-sm select-none' : ''}`}>{targets.proteinGrams} جم</strong>
+              {!calculatorAccess.allowed && <span className="ms-1.5 text-[10px] font-black text-orange-300">🔒 Pro</span>}
             </div>
             <div className="text-xs bg-[#0B0B0E] px-3.5 py-2 rounded-xl border border-white/[0.08] text-stone-300">
               ميزانية الأسبوع: <strong className="text-amber-400 font-bold font-mono tabular-nums">{currentExtra.budgetEGP} ج.م</strong>
@@ -284,15 +286,15 @@ export const NutritionPage: React.FC<NutritionPageProps> = ({
             <div className="forma-ring-core">
               <div>
                 <div className="text-[10px] font-bold text-stone-400">سعراتك اليومية</div>
-                <div className="text-2xl font-black text-[#F8F7F4] font-mono tabular-nums leading-none">{targets.calories}</div>
-                <div className="text-[10px] font-bold text-orange-400 mt-1">سعرة 🔥</div>
+                <div className={`text-2xl font-black text-[#F8F7F4] font-mono tabular-nums leading-none ${!calculatorAccess.allowed ? 'blur-md select-none' : ''}`}>{targets.calories}</div>
+                <div className="text-[10px] font-bold text-orange-400 mt-1">{calculatorAccess.allowed ? 'سعرة 🔥' : '🔒 متاحة في Pro و VIP'}</div>
               </div>
             </div>
           </div>
           <div className="flex items-center gap-1.5 text-[10px] font-black">
-            <span className="px-2 py-1 rounded-full bg-[#0B0B0E] border border-white/[0.08] text-stone-300">بروتين {targets.proteinGrams}جم</span>
-            <span className="px-2 py-1 rounded-full bg-[#0B0B0E] border border-white/[0.08] text-stone-300">نشويات {targets.carbsGrams}جم</span>
-            <span className="px-2 py-1 rounded-full bg-[#0B0B0E] border border-white/[0.08] text-stone-300">دهون {targets.fatsGrams}جم</span>
+            <span className={`px-2 py-1 rounded-full bg-[#0B0B0E] border border-white/[0.08] text-stone-300 ${!calculatorAccess.allowed ? 'blur-sm select-none' : ''}`}>بروتين {targets.proteinGrams}جم</span>
+            <span className={`px-2 py-1 rounded-full bg-[#0B0B0E] border border-white/[0.08] text-stone-300 ${!calculatorAccess.allowed ? 'blur-sm select-none' : ''}`}>نشويات {targets.carbsGrams}جم</span>
+            <span className={`px-2 py-1 rounded-full bg-[#0B0B0E] border border-white/[0.08] text-stone-300 ${!calculatorAccess.allowed ? 'blur-sm select-none' : ''}`}>دهون {targets.fatsGrams}جم</span>
           </div>
         </div>
         </div>
