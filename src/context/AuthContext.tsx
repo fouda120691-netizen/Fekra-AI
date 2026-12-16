@@ -501,9 +501,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       const nowIso = new Date().toISOString();
       try {
-        await setDoc(
-          doc(db, 'users', cred.user.uid),
-          {
+        // onAuthStateChanged may already have created the profile doc; a
+        // merge-set with role/subscription fields would then count as an
+        // update touching privilege fields and be rejected by the rules.
+        // Create only when missing, otherwise patch just name/phone.
+        const profileRef = doc(db, 'users', cred.user.uid);
+        const existingSnap = await getDoc(profileRef);
+        if (!existingSnap.exists()) {
+          await setDoc(profileRef, {
             userId: cred.user.uid,
             email: email.trim().toLowerCase(),
             displayName: cleanName,
@@ -519,9 +524,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             createdAt: nowIso,
             updatedAt: nowIso,
             lastLoginAt: nowIso,
-          },
-          { merge: true }
-        );
+          });
+        } else {
+          await updateDoc(profileRef, {
+            displayName: cleanName,
+            phone: cleanPhone,
+            updatedAt: nowIso,
+          });
+        }
       } catch (writeErr) {
         if (!isOfflineError(writeErr)) {
           handleFirestoreError(writeErr, OperationType.CREATE, `users/${cred.user.uid}`);

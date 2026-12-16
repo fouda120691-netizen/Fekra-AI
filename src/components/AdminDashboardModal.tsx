@@ -476,7 +476,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
           prev.map((m) => (m.userId === member.userId ? { ...m, ...patch } : m))
         );
       } else {
-        await updateDoc(doc(db, 'users', member.userId), patch);
+        await setDoc(doc(db, 'users', member.userId), patch, { merge: true });
       }
 
       const summary =
@@ -725,7 +725,10 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         );
       } else {
         const batch = writeBatch(db);
-        batch.update(doc(db, 'users', req.userId), userPatch);
+        // Merge-set (not update) so activation still succeeds if the member
+        // profile doc is missing (e.g. created before profile bootstrap ran);
+        // rules allow admins a subscription-only stub create in that case.
+        batch.set(doc(db, 'users', req.userId), userPatch, { merge: true });
         batch.update(doc(db, 'subscriptionRequests', req.requestId), reqPatch);
         await batch.commit();
       }
