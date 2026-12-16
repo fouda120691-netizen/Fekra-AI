@@ -64,13 +64,6 @@ export function FormaBackground() {
           strokeWidth="0.16"
           style={{ stroke: 'var(--fbg-stroke)', strokeOpacity: 'var(--fbg-shield-stroke)' }}
         />
-        <path
-          d="M10 5 V19 M6.5 9 H13.5"
-          fill="none"
-          strokeWidth="0.7"
-          strokeLinecap="round"
-          style={{ stroke: 'var(--fbg-stroke)', strokeOpacity: 'var(--fbg-shield-detail)' }}
-        />
       </svg>
 
       {/* Metallic dumbbell accent, top area */}
