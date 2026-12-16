@@ -119,7 +119,7 @@ test('feature entitlements enforce free daily AI quota, pro unlock, and VIP bios
   assert.equal(canAccessFeature(proProfile, 'ai_chat', 99, NOW).allowed, true);
   assert.equal(canAccessFeature(proProfile, 'meal_alternatives_full', 0, NOW).allowed, true);
   assert.equal(canAccessFeature(proProfile, 'vault_commands', 0, NOW).allowed, true);
-  assert.equal(canAccessFeature(proProfile, 'strength_analytics', 0, NOW).allowed, true);
+  assert.equal(canAccessFeature(proProfile, 'strength_analytics', 0, NOW).allowed, false);
   assert.equal(canAccessFeature(proProfile, 'bioscience_lab', 0, NOW).allowed, false);
   assert.equal(canAccessFeature(proProfile, 'bioscience_lab', 0, NOW).requiredTier, 'vip');
 

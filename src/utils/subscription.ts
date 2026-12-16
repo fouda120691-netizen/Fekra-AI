@@ -56,7 +56,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTier, SubscriptionPlanConfig
     limitsAr: [
       'كوتش فورمة FORMA الذكي وحاسبة السعرات والماكروز لباقتي Pro و VIP',
       '5 وجبات في كل قسم و7 تمارين من كل قائمة لباقة Pro',
-      'كل الوجبات والتمارين الـ 10 ومؤقت الراحة التفاعلي لباقة VIP',
+      'كل الوجبات والتمارين الـ 10 ومؤقت الراحة وسجل الأوزان وتطور القوة لباقة VIP',
       'مختبر العلوم الحيوية (PubChem & PubMed) لباقة VIP',
     ],
   },
@@ -73,11 +73,10 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTier, SubscriptionPlanConfig
       'محادثات غير محدودة مع كوتش فورمة FORMA الذكي',
       'خزنة الـ 10 أوامر الاحترافية كاملة للدايت والتمارين',
       '5 وجبات و5 بدائل مصرية في كل قسم + حاسبة السعرات والماكروز',
-      '7 تمارين من كل قائمة (جيم ومنزل) وسجل الأوزان والقوة',
-      'تحليلات تطور الأوزان والقوة الأسبوعية المتقدمة',
+      '7 تمارين من كل قائمة (جيم ومنزل)',
     ],
     limitsAr: [
-      'كل الوجبات والتمارين الـ 10 ومؤقت الراحة ومختبر العلوم الحيوية لباقة VIP',
+      'كل الوجبات والتمارين الـ 10 ومؤقت الراحة وسجل الأوزان وتطور القوة ومختبر العلوم الحيوية لباقة VIP',
     ],
   },
   vip: {
@@ -91,6 +90,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTier, SubscriptionPlanConfig
     featuresAr: [
       'جميع مزايا باقة Pro بلا قيود: كل الوجبات و10 تمارين جيم + 10 منزل',
       'مؤقت الراحة التفاعلي بين المجموعات',
+      'سجل الأوزان وتطور القوة (1RM & PRs) والرسوم البيانية',
       'دخول كامل لمختبر العلوم الحيوية (PubChem & PubMed)',
       'أولوية تفعيل وتجديد فوري مع متابعة الإدارة المباشرة',
       'وصول مبكر لجميع الميزات والتحليلات العلمية الجديدة',
@@ -352,6 +352,15 @@ export function canAccessFeature(
     };
   }
 
+  if (feature === 'strength_analytics') {
+    return {
+      allowed: false,
+      effectiveTier,
+      requiredTier: 'vip',
+      reason: 'سجل الأوزان وتطور القوة (1RM & PRs) والرسوم البيانية متاح لمشتركي باقة VIP النخبة فقط.',
+    };
+  }
+
   if (feature === 'bioscience_lab') {
     return {
       allowed: false,
@@ -403,14 +412,6 @@ export function canAccessFeature(
     };
   }
 
-  if (feature === 'strength_analytics') {
-    return {
-      allowed: false,
-      effectiveTier: 'free',
-      requiredTier: 'pro',
-      reason: 'سجل الأوزان وتطور القوة الأسبوعي (1RM) والرسوم البيانية متاح لمشتركي باقة Pro أو VIP.',
-    };
-  }
 
   return { allowed: true, effectiveTier };
 }

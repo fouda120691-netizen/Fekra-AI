@@ -337,7 +337,7 @@ export const GymPage: React.FC<GymPageProps> = ({
                 {isLockedTracker && (
                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-orange-500/20 text-orange-300 border border-orange-500/40 text-[10px] font-black">
                     <Lock className="w-2.5 h-2.5" />
-                    Pro
+                    VIP
                   </span>
                 )}
               </button>
@@ -351,7 +351,7 @@ export const GymPage: React.FC<GymPageProps> = ({
         <WeeklyChallenge userStats={userStats} onAskCoach={onAskCoach} />
       )}
 
-      {/* VIEW: WORKOUT STRENGTH TRACKER & RECHARTS (PRO / VIP) */}
+      {/* VIEW: WORKOUT STRENGTH TRACKER & RECHARTS (VIP) */}
       {gymSubTab === 'tracker' && (
         strengthAccess.allowed ? (
           <WorkoutStrengthTracker userStats={userStats} />
@@ -362,7 +362,7 @@ export const GymPage: React.FC<GymPageProps> = ({
             </div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-orange-500/15 border border-orange-500/35 text-orange-300 text-xs font-black">
               <Crown className="w-3.5 h-3.5" />
-              <span>ميزة حصرية لباقة Pro الاحترافية و VIP النخبة</span>
+              <span>ميزة حصرية لباقة VIP النخبة</span>
             </div>
             <h3 className="text-xl sm:text-2xl font-black text-[#F8F7F4]">
               سجل الأوزان وتطور القوة الأسبوعي (1RM)
@@ -377,7 +377,7 @@ export const GymPage: React.FC<GymPageProps> = ({
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-red-600 via-orange-600 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white font-black text-sm shadow-[0_8px_28px_rgba(132,204,22,0.4)] transition cursor-pointer"
               >
                 <Crown className="w-4 h-4" />
-                <span>ترقية إلى باقة Pro لفتح سجل القوة</span>
+                <span>ترقية إلى باقة VIP لفتح سجل القوة</span>
               </button>
             </div>
           </div>
