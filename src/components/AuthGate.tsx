@@ -87,16 +87,16 @@ export const AuthGate: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#08080A] text-[#F8F7F4] flex flex-col justify-between font-['Cairo',sans-serif] selection:bg-orange-600 selection:text-white relative overflow-hidden">
+    <div className="min-h-screen bg-[#08080A] text-[#F8F7F4] flex flex-col justify-between font-['Cairo',sans-serif] selection:bg-lime-500 selection:text-white relative overflow-hidden">
       {/* Subtle Luxury Ambient Glows (Deep Crimson & Burnt Ember) */}
-      <div className="absolute top-[-12%] right-[-8%] w-[520px] h-[520px] bg-red-700/12 rounded-full blur-[130px] pointer-events-none" />
-      <div className="absolute bottom-[-12%] left-[-8%] w-[520px] h-[520px] bg-orange-600/10 rounded-full blur-[130px] pointer-events-none" />
+      <div className="absolute top-[-12%] right-[-8%] w-[520px] h-[520px] bg-lime-600/12 rounded-full blur-[130px] pointer-events-none" />
+      <div className="absolute bottom-[-12%] left-[-8%] w-[520px] h-[520px] bg-emerald-600/10 rounded-full blur-[130px] pointer-events-none" />
 
       {/* Top Simple Header */}
       <header className="relative z-10 border-b border-white/[0.07] bg-[#0B0B0E]/85 backdrop-blur-md px-4 py-4">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-[#0B0B0E] p-0.5 overflow-hidden forma-logo-glow border border-orange-500/35 shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-[#0B0B0E] p-0.5 overflow-hidden forma-logo-glow border border-lime-500/35 shrink-0">
               <img
                 src={formaIcon}
                 alt="شعار فورمة FORMA"
@@ -106,12 +106,12 @@ export const AuthGate: React.FC = () => {
             </div>
             <div>
               <span className="font-black text-lg tracking-tight text-[#F8F7F4]">فورمة FORMA</span>
-              <span className="text-xs text-orange-400/90 block font-medium">بوابة اللياقة والتغذية الذكية</span>
+              <span className="text-xs text-lime-400/90 block font-medium">بوابة اللياقة والتغذية الذكية</span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 text-xs text-stone-400">
-            <Database className="w-3.5 h-3.5 text-orange-400" />
+            <Database className="w-3.5 h-3.5 text-lime-400" />
             <span>حفظ سحابي مشفّر عبر Firestore</span>
           </div>
         </div>
@@ -121,8 +121,8 @@ export const AuthGate: React.FC = () => {
       <main className="relative z-10 flex-1 max-w-6xl mx-auto px-4 py-10 sm:py-14 flex flex-col lg:flex-row items-center justify-center gap-10 lg:gap-14 w-full">
         {/* Left / Info Side */}
         <div className="flex-1 text-center lg:text-right space-y-6">
-          <div className="text-xs font-bold tracking-wide text-orange-400 flex items-center justify-center lg:justify-start gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-red-500" />
+          <div className="text-xs font-bold tracking-wide text-lime-400 flex items-center justify-center lg:justify-start gap-2">
+            <Sparkles className="w-3.5 h-3.5 text-lime-400" />
             <span>منصة اللياقة النخبوية</span>
             <span className="text-stone-600">·</span>
             <span className="text-stone-400 font-medium">مصادقة سحابية آمنة</span>
@@ -141,8 +141,8 @@ export const AuthGate: React.FC = () => {
 
           {/* Core Feature Pillars */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 text-right">
-            <div className="p-4 rounded-2xl bg-[#111114] border border-white/[0.07] hover:border-orange-500/35 transition flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-red-600/15 border border-red-500/25 flex items-center justify-center text-red-400 shrink-0">
+            <div className="p-4 rounded-2xl bg-[#111114] border border-white/[0.07] hover:border-lime-500/35 transition flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-lime-600/15 border border-lime-500/25 flex items-center justify-center text-lime-400 shrink-0">
                 <Utensils className="w-4 h-4" />
               </div>
               <div>
@@ -151,28 +151,28 @@ export const AuthGate: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#111114] border border-white/[0.07] hover:border-orange-500/35 transition flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-orange-500/15 border border-orange-500/25 flex items-center justify-center text-orange-400 shrink-0">
+            <div className="p-4 rounded-2xl bg-[#111114] border border-white/[0.07] hover:border-lime-500/35 transition flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-emerald-600/15 border border-emerald-500/25 flex items-center justify-center text-lime-400 shrink-0">
                 <Dumbbell className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-[#F8F7F4]">20 تمريناً بصور 3D أيقونية</h4>
-                <p className="text-xs text-stone-400 mt-0.5">10 تمارين جيم + 10 منزلية بصور ثلاثية الأبعاد توضّح شكل الحركة</p>
+                <h4 className="text-sm font-bold text-[#F8F7F4]">20 تمريناً بصور حقيقية مطابقة</h4>
+                <p className="text-xs text-stone-400 mt-0.5">10 تمارين جيم + 10 منزلية، كل تمرين بصورة توضّح الحركة نفسها</p>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#111114] border border-white/[0.07] hover:border-orange-500/35 transition flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-red-600/15 border border-red-500/25 flex items-center justify-center text-orange-400 shrink-0">
+            <div className="p-4 rounded-2xl bg-[#111114] border border-white/[0.07] hover:border-lime-500/35 transition flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-lime-600/15 border border-lime-500/25 flex items-center justify-center text-lime-400 shrink-0">
                 <Zap className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-[#F8F7F4]">الخزنة السرية والـ 10 أوامر</h4>
-                <p className="text-xs text-stone-400 mt-0.5">أوامر رياضية تلقائية تفهم الفرق بين الدايت وتمارين الجيم</p>
+                <h4 className="text-sm font-bold text-[#F8F7F4]">متابعة يومية كاملة</h4>
+                <p className="text-xs text-stone-400 mt-0.5">حاسبة سعرات ومؤشر كتلة جسم ومتابعة مية ونوم وتمرين</p>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#111114] border border-white/[0.07] hover:border-orange-500/35 transition flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-orange-500/15 border border-orange-500/25 flex items-center justify-center text-red-400 shrink-0">
+            <div className="p-4 rounded-2xl bg-[#111114] border border-white/[0.07] hover:border-lime-500/35 transition flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-emerald-600/15 border border-emerald-500/25 flex items-center justify-center text-lime-400 shrink-0">
                 <Sparkles className="w-4 h-4" />
               </div>
               <div>
@@ -199,8 +199,8 @@ export const AuthGate: React.FC = () => {
             </div>
 
             <div className="text-center space-y-2 mb-7 pt-2">
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-400 mb-1">
-                <Lock className="w-3.5 h-3.5 text-red-500" />
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-lime-400 mb-1">
+                <Lock className="w-3.5 h-3.5 text-lime-400" />
                 <span>دخول آمن لحسابك الرياضي</span>
               </div>
               <h3 className="text-2xl font-black text-[#F8F7F4]">تسجيل الدخول</h3>
@@ -221,7 +221,7 @@ export const AuthGate: React.FC = () => {
             <button
               onClick={handleSignIn}
               disabled={isSigningIn}
-              className="w-full flex items-center justify-center gap-3 py-4 px-5 rounded-2xl bg-gradient-to-r from-[#A3E635] via-orange-500 to-amber-500 hover:from-orange-500 hover:via-orange-400 hover:to-amber-400 text-white font-black text-sm shadow-[0_10px_30px_rgba(163,230,53,0.4)] hover:shadow-[0_14px_38px_rgba(163,230,53,0.5)] border border-orange-400/30 transition-all duration-200 transform hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
+              className="w-full flex items-center justify-center gap-3 py-4 px-5 rounded-2xl bg-gradient-to-r from-[#A3E635] via-lime-500 to-emerald-600 hover:from-lime-400 hover:via-lime-500 hover:to-emerald-500 text-white font-black text-sm shadow-[0_10px_30px_rgba(163,230,53,0.4)] hover:shadow-[0_14px_38px_rgba(163,230,53,0.5)] border border-lime-400/30 transition-all duration-200 transform hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
             >
               {isSigningIn ? (
                 <div className="flex items-center gap-2">
@@ -271,7 +271,7 @@ export const AuthGate: React.FC = () => {
                 onClick={() => switchMode('login')}
                 className={`py-2.5 rounded-lg text-sm font-black transition cursor-pointer ${
                   mode === 'login'
-                    ? 'bg-gradient-to-l from-[#A3E635] to-orange-500 text-white shadow-[0_4px_16px_rgba(163,230,53,0.35)]'
+                    ? 'bg-gradient-to-l from-[#A3E635] to-emerald-600 text-white shadow-[0_4px_16px_rgba(163,230,53,0.35)]'
                     : 'text-stone-400 hover:text-stone-200'
                 }`}
               >
@@ -282,7 +282,7 @@ export const AuthGate: React.FC = () => {
                 onClick={() => switchMode('signup')}
                 className={`py-2.5 rounded-lg text-sm font-black transition cursor-pointer ${
                   mode === 'signup'
-                    ? 'bg-gradient-to-l from-[#A3E635] to-orange-500 text-white shadow-[0_4px_16px_rgba(163,230,53,0.35)]'
+                    ? 'bg-gradient-to-l from-[#A3E635] to-emerald-600 text-white shadow-[0_4px_16px_rgba(163,230,53,0.35)]'
                     : 'text-stone-400 hover:text-stone-200'
                 }`}
               >
@@ -303,7 +303,7 @@ export const AuthGate: React.FC = () => {
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="مثال: أحمد فودة"
                       autoComplete="name"
-                      className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-3 pr-10 pl-4 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500/60 transition"
+                      className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-3 pr-10 pl-4 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-lime-500/60 transition"
                     />
                   </div>
                 </div>
@@ -320,7 +320,7 @@ export const AuthGate: React.FC = () => {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="example@mail.com"
                     autoComplete="email"
-                    className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-3 pr-10 pl-4 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500/60 transition text-left"
+                    className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-3 pr-10 pl-4 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-lime-500/60 transition text-left"
                   />
                 </div>
               </div>
@@ -336,13 +336,13 @@ export const AuthGate: React.FC = () => {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={mode === 'signup' ? '6 أحرف على الأقل' : 'كلمة المرور'}
                     autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                    className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-3 pr-10 pl-11 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500/60 transition text-left"
+                    className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-3 pr-10 pl-11 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-lime-500/60 transition text-left"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 hover:text-orange-400 transition cursor-pointer"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 hover:text-lime-400 transition cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -363,7 +363,7 @@ export const AuthGate: React.FC = () => {
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="01xxxxxxxxx"
                       autoComplete="tel"
-                      className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-3 pr-10 pl-4 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-orange-500/60 transition text-left"
+                      className="w-full bg-[#0B0B0E] border border-white/[0.1] rounded-xl py-3 pr-10 pl-4 text-sm text-[#F8F7F4] placeholder:text-stone-600 focus:outline-none focus:border-lime-500/60 transition text-left"
                     />
                   </div>
                 </div>
@@ -374,7 +374,7 @@ export const AuthGate: React.FC = () => {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 accent-orange-500 cursor-pointer"
+                  className="w-4 h-4 accent-lime-500 cursor-pointer"
                 />
                 تذكرني على هذا الجهاز
               </label>
@@ -382,7 +382,7 @@ export const AuthGate: React.FC = () => {
               <button
                 type="submit"
                 disabled={isEmailBusy}
-                className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-[#A3E635] via-orange-500 to-amber-500 hover:from-orange-500 hover:via-orange-400 hover:to-amber-400 text-white font-black text-sm shadow-[0_10px_30px_rgba(163,230,53,0.4)] border border-orange-400/30 transition-all duration-200 transform hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-[#A3E635] via-lime-500 to-emerald-600 hover:from-lime-400 hover:via-lime-500 hover:to-emerald-500 text-white font-black text-sm shadow-[0_10px_30px_rgba(163,230,53,0.4)] border border-lime-400/30 transition-all duration-200 transform hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
               >
                 {isEmailBusy ? (
                   <>
@@ -397,7 +397,7 @@ export const AuthGate: React.FC = () => {
 
             {/* Privacy and Terms note */}
             <div className="mt-6 pt-5 border-t border-white/[0.07] text-center space-y-1.5">
-              <div className="flex items-center justify-center gap-1.5 text-[11px] text-orange-400/90 font-semibold">
+              <div className="flex items-center justify-center gap-1.5 text-[11px] text-lime-400/90 font-semibold">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>حسابك محمي عبر بروتوكول Google Identity المعتمد</span>
               </div>
