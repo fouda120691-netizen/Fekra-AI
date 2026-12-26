@@ -16,7 +16,6 @@ export function InstallBar() {
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     if (standalone) return;
-    if (localStorage.getItem('fekra_install_dismissed') === '1') return;
 
     const ua = window.navigator.userAgent;
     const ios = /iphone|ipad|ipod/i.test(ua);
@@ -40,7 +39,6 @@ export function InstallBar() {
   if (!visible) return null;
 
   const dismiss = () => {
-    localStorage.setItem('fekra_install_dismissed', '1');
     setVisible(false);
   };
 

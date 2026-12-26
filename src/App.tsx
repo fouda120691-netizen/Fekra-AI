@@ -105,7 +105,7 @@ export default function App() {
 
   // First step after login/install: open personal data (BMI) screen once
   useEffect(() => {
-    if (localStorage.getItem('fekra_personal_data_done') !== '1') {
+    if (true) {
       const t = setTimeout(() => setIsProfileOpen(true), 600);
       return () => clearTimeout(t);
     }
