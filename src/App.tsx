@@ -15,7 +15,6 @@ import { AdminDashboardModal } from './components/AdminDashboardModal';
 import { NotificationToast } from './components/NotificationToast';
 import { FormaBackground } from './components/FormaBackground';
 import { InstallBar } from './components/InstallBar';
-import { PersonalDataCard } from './components/PersonalDataCard';
 import { AuthGate } from './components/AuthGate';
 import { useAuth } from './context/AuthContext';
 import { UserStats, Goal, ActivityLevel, Gender } from './utils/fitness-calculator';
@@ -103,6 +102,14 @@ export default function App() {
     }
     setIsScienceLabOpen(true);
   };
+
+  // First step after login/install: open personal data (BMI) screen once
+  useEffect(() => {
+    if ((user || profile) && localStorage.getItem('fekra_personal_data_done') !== '1') {
+      const t = setTimeout(() => setIsProfileOpen(true), 600);
+      return () => clearTimeout(t);
+    }
+  }, [user, profile]);
 
   // Sync profile when loaded from Firestore or context
   useEffect(() => {
@@ -259,7 +266,6 @@ export default function App() {
 
       {/* Main Content Viewport */}
       <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8 pb-32 sm:pb-28">
-        <PersonalDataCard userStats={userStats} onSave={(stats) => { setUserStats(stats); try { localStorage.setItem('fekra_user_stats', JSON.stringify(stats)); } catch (e) {} }} />
         {activeTab === 'nutrition' && (
           <NutritionPage
             userStats={userStats}
@@ -382,7 +388,7 @@ export default function App() {
       {/* User Profile Modal */}
       <UserProfileModal
         isOpen={isProfileOpen}
-        onClose={() => setIsProfileOpen(false)}
+        onClose={() => { localStorage.setItem('fekra_personal_data_done', '1'); setIsProfileOpen(false); }}
         userStats={userStats}
         currentExtra={currentExtra}
         onSave={handleSaveProfile}
