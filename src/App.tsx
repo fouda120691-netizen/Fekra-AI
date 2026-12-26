@@ -105,7 +105,7 @@ export default function App() {
 
   // First step after login/install: open personal data (BMI) screen once
   useEffect(() => {
-    if ((user || profile) && localStorage.getItem('fekra_personal_data_done') !== '1') {
+    if (localStorage.getItem('fekra_personal_data_done') !== '1') {
       const t = setTimeout(() => setIsProfileOpen(true), 600);
       return () => clearTimeout(t);
     }
@@ -140,6 +140,7 @@ export default function App() {
   const handleSaveProfile = async (
     newStats: UserStats & { workoutDays: number; location: string; budgetEGP: number }
   ) => {
+    localStorage.setItem('fekra_personal_data_done', '1');
     const { workoutDays, location, budgetEGP, ...statsOnly } = newStats;
     setUserStats(statsOnly);
     setCurrentExtra({ workoutDays, location, budgetEGP });
@@ -388,7 +389,7 @@ export default function App() {
       {/* User Profile Modal */}
       <UserProfileModal
         isOpen={isProfileOpen}
-        onClose={() => { localStorage.setItem('fekra_personal_data_done', '1'); setIsProfileOpen(false); }}
+        onClose={() => setIsProfileOpen(false)}
         userStats={userStats}
         currentExtra={currentExtra}
         onSave={handleSaveProfile}

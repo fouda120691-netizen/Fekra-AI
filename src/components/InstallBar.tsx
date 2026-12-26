@@ -21,7 +21,7 @@ export function InstallBar() {
     const ua = window.navigator.userAgent;
     const ios = /iphone|ipad|ipod/i.test(ua);
     setIsIos(ios);
-    if (ios) setVisible(true);
+    setVisible(true);
 
     const handler = (e: Event) => {
       e.preventDefault();
@@ -57,9 +57,11 @@ export function InstallBar() {
     <div className="relative z-20 w-full bg-emerald-950/90 border-b border-emerald-400/30 text-emerald-50" dir="rtl">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-3 text-sm">
         <Download className="w-4 h-4 shrink-0 text-emerald-300" />
-        {isIos && !deferred ? (
+        {!deferred ? (
           <span className="flex-1 font-bold">
-            لتثبيت فورمة على تليفونك: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»
+            {isIos
+              ? 'لتثبيت فورمة على تليفونك: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»'
+              : 'لتثبيت فورمة على تليفونك: اضغط ⋮ فوق ثم «تثبيت التطبيق»'}
           </span>
         ) : (
           <>
